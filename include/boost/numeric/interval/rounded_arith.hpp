@@ -130,6 +130,19 @@ inline long double sqrt_rounded(const long double& x)
 { return sqrt_rounded(static_cast<double>(x)); }  // same format on MSVC
 #endif
 
+// (x + y) / 2, except when x + y overflows although x and y are finite:
+// then both halvings are exact and x / 2 + y / 2 is the same midpoint.
+template<class T> inline T median_aux(const T& x, const T& y)
+{
+  T s = x + y;
+  if (std::numeric_limits<T>::has_infinity) {
+    const T inf = std::numeric_limits<T>::infinity();
+    if ((s == inf || s == -inf) && x != inf && x != -inf && y != inf && y != -inf)
+      return x / 2 + y / 2;
+  }
+  return s / 2;
+}
+
 } // namespace detail
 
 /*
@@ -150,7 +163,7 @@ struct rounded_arith_exact: Rounding {
   T mul_up   (const T& x, const T& y) { return x * y; }
   T div_down (const T& x, const T& y) { return x / y; }
   T div_up   (const T& x, const T& y) { return x / y; }
-  T median   (const T& x, const T& y) { return (x + y) / 2; }
+  T median   (const T& x, const T& y) { return detail::median_aux(x, y); }
   T sqrt_down(const T& x)
   { BOOST_NUMERIC_INTERVAL_using_math(sqrt); return sqrt(x); }
   T sqrt_up  (const T& x)
@@ -177,7 +190,7 @@ struct rounded_arith_std: Rounding {
   T sub_up  (const T& x, const T& y) { BOOST_UP(detail::reload_operand(x) - y); }
   T mul_up  (const T& x, const T& y) { BOOST_UP(detail::reload_operand(x) * y); }
   T div_up  (const T& x, const T& y) { BOOST_UP(detail::reload_operand(x) / y); }
-  T median(const T& x, const T& y) { BOOST_NR((x + y) / 2); }
+  T median(const T& x, const T& y) { BOOST_NR(detail::median_aux(x, y)); }
   T sqrt_down(const T& x)
   { BOOST_DN(detail::sqrt_rounded(detail::reload_operand(x))); }
   T sqrt_up  (const T& x)
@@ -230,7 +243,7 @@ struct rounded_arith_opp: Rounding {
   T sub_up  (const T& x, const T& y) { BOOST_UP(x - y); }
   T mul_up  (const T& x, const T& y) { BOOST_UP(x * y); }
   T div_up  (const T& x, const T& y) { BOOST_UP(x / y); }
-  T median  (const T& x, const T& y) { BOOST_NR((x + y) / 2); }
+  T median  (const T& x, const T& y) { BOOST_NR(detail::median_aux(x, y)); }
   T sqrt_down(const T& x)
   { BOOST_DN(detail::sqrt_rounded(detail::reload_operand(x))); }
   T sqrt_up  (const T& x)
