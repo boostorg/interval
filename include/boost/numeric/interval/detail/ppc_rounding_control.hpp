@@ -39,15 +39,11 @@ BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_toward_zero = 0x1; // tru
 BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_upward      = 0x2; // toward +infinity
 BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_downward    = 0x3; // toward -infinity
 
-// A static member of a class template is a single object in the whole program.
-template< ::boost::ulong_long_type Rn>
-struct ppc_mode
+inline double ppc_mode(::boost::ulong_long_type rn)
 {
-  static const rounding_mode_struct value;
-};
-
-template< ::boost::ulong_long_type Rn>
-const rounding_mode_struct ppc_mode<Rn>::value = { ppc_fpscr_image | Rn };
+  const rounding_mode_struct m = { ppc_fpscr_image | rn };
+  return m.dmode;
+}
 
 struct ppc_rounding_control
 {
@@ -66,10 +62,10 @@ struct ppc_rounding_control
   static void get_rounding_mode(rounding_mode& mode)
   { __asm__ __volatile__ ("mffs %0" : "=f"(mode)); }
 
-  static void downward()    { set_rounding_mode(ppc_mode<ppc_rn_downward>::value.dmode);    }
-  static void upward()      { set_rounding_mode(ppc_mode<ppc_rn_upward>::value.dmode);      }
-  static void to_nearest()  { set_rounding_mode(ppc_mode<ppc_rn_to_nearest>::value.dmode);  }
-  static void toward_zero() { set_rounding_mode(ppc_mode<ppc_rn_toward_zero>::value.dmode); }
+  static void downward()    { set_rounding_mode(ppc_mode(ppc_rn_downward));    }
+  static void upward()      { set_rounding_mode(ppc_mode(ppc_rn_upward));      }
+  static void to_nearest()  { set_rounding_mode(ppc_mode(ppc_rn_to_nearest));  }
+  static void toward_zero() { set_rounding_mode(ppc_mode(ppc_rn_toward_zero)); }
 };
 
 } // namespace detail

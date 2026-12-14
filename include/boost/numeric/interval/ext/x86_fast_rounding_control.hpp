@@ -33,10 +33,6 @@ BOOST_INLINE_CONSTEXPR unsigned short x87_cw_f = x87_cw_base | x87_pc_24;
 BOOST_INLINE_CONSTEXPR unsigned short x87_cw_d = x87_cw_base | x87_pc_53;
 BOOST_INLINE_CONSTEXPR unsigned short x87_cw_l = x87_cw_base | x87_pc_64;
 
-typedef x87_rnd_modes<x87_cw_f> rnd_mode_f;
-typedef x87_rnd_modes<x87_cw_d> rnd_mode_d;
-typedef x87_rnd_modes<x87_cw_l> rnd_mode_l;
-
 } // namespace detail
 
 template<class T>
@@ -45,30 +41,30 @@ struct x86_fast_rounding_control;
 template<>
 struct x86_fast_rounding_control<float>: detail::x86_rounding
 {
-  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_f::value.to_nearest);  }
-  static void downward()    { set_rounding_mode(detail::rnd_mode_f::value.downward);    }
-  static void upward()      { set_rounding_mode(detail::rnd_mode_f::value.upward);      }
-  static void toward_zero() { set_rounding_mode(detail::rnd_mode_f::value.toward_zero); }
+  static void to_nearest()  { set_rounding_mode(detail::x87_cw_f | detail::x87_rc_nearest); }
+  static void downward()    { set_rounding_mode(detail::x87_cw_f | detail::x87_rc_down); }
+  static void upward()      { set_rounding_mode(detail::x87_cw_f | detail::x87_rc_up); }
+  static void toward_zero() { set_rounding_mode(detail::x87_cw_f | detail::x87_rc_zero); }
   static const float& force_rounding(const float& r) { return r; }
 };
 
 template<>
 struct x86_fast_rounding_control<double>: detail::x86_rounding
 {
-  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_d::value.to_nearest);  }
-  static void downward()    { set_rounding_mode(detail::rnd_mode_d::value.downward);    }
-  static void upward()      { set_rounding_mode(detail::rnd_mode_d::value.upward);      }
-  static void toward_zero() { set_rounding_mode(detail::rnd_mode_d::value.toward_zero); }
+  static void to_nearest()  { set_rounding_mode(detail::x87_cw_d | detail::x87_rc_nearest); }
+  static void downward()    { set_rounding_mode(detail::x87_cw_d | detail::x87_rc_down); }
+  static void upward()      { set_rounding_mode(detail::x87_cw_d | detail::x87_rc_up); }
+  static void toward_zero() { set_rounding_mode(detail::x87_cw_d | detail::x87_rc_zero); }
   static const double& force_rounding(const double& r) { return r; }
 };
 
 template<>
 struct x86_fast_rounding_control<long double>: detail::x86_rounding
 {
-  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_l::value.to_nearest);  }
-  static void downward()    { set_rounding_mode(detail::rnd_mode_l::value.downward);    }
-  static void upward()      { set_rounding_mode(detail::rnd_mode_l::value.upward);      }
-  static void toward_zero() { set_rounding_mode(detail::rnd_mode_l::value.toward_zero); }
+  static void to_nearest()  { set_rounding_mode(detail::x87_cw_l | detail::x87_rc_nearest); }
+  static void downward()    { set_rounding_mode(detail::x87_cw_l | detail::x87_rc_down); }
+  static void upward()      { set_rounding_mode(detail::x87_cw_l | detail::x87_rc_up); }
+  static void toward_zero() { set_rounding_mode(detail::x87_cw_l | detail::x87_rc_zero); }
   static const long double& force_rounding(const long double& r) { return r; }
 };
 

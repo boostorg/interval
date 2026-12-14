@@ -36,39 +36,17 @@ namespace detail {
 typedef c99_rounding_control x86_rounding_control;
 #undef BOOST_NUMERIC_INTERVAL_USE_C99_SUBSYSTEM
 #else
-struct fpu_rounding_modes
-{
-  unsigned short to_nearest;
-  unsigned short downward;
-  unsigned short upward;
-  unsigned short toward_zero;
-};
-
 // Every field but rounding: all exceptions masked, extended precision.  The
 // hardware default 0x037f is the same without x87_ic_affine (287 only).
 BOOST_INLINE_CONSTEXPR unsigned short x87_cw_extended =
   x87_ic_affine | x87_pc_64 | x87_reserved | x87_em_all;
 
-// One control word per rounding mode: Base | the rounding field.  A static
-// member of a class template is a single object in the whole program.
-template<unsigned short Base>
-struct x87_rnd_modes
-{
-  static const fpu_rounding_modes value;
-};
-
-template<unsigned short Base>
-const fpu_rounding_modes x87_rnd_modes<Base>::value = {
-  Base | x87_rc_nearest, Base | x87_rc_down, Base | x87_rc_up, Base | x87_rc_zero };
-
-typedef x87_rnd_modes<x87_cw_extended> rnd_mode;
-
 struct x86_rounding_control: x86_rounding
 {
-  static void to_nearest()  { set_rounding_mode(rnd_mode::value.to_nearest);  }
-  static void downward()    { set_rounding_mode(rnd_mode::value.downward);    }
-  static void upward()      { set_rounding_mode(rnd_mode::value.upward);      }
-  static void toward_zero() { set_rounding_mode(rnd_mode::value.toward_zero); }
+  static void to_nearest()  { set_rounding_mode(x87_cw_extended | x87_rc_nearest); }
+  static void downward()    { set_rounding_mode(x87_cw_extended | x87_rc_down); }
+  static void upward()      { set_rounding_mode(x87_cw_extended | x87_rc_up); }
+  static void toward_zero() { set_rounding_mode(x87_cw_extended | x87_rc_zero); }
 };
 #endif // BOOST_NUMERIC_INTERVAL_USE_C99_SUBSYSTEM
 
