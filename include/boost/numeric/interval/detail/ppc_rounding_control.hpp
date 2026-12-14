@@ -32,17 +32,22 @@ typedef union {
 // a double image: ppc_fpscr_image | one RN value.  The image's low word is 0
 // (flags clear, traps disabled, NI off); its high word only makes the double
 // a quiet NaN.
-static const ::boost::ulong_long_type ppc_fpscr_image   = 0xFFF8000000000000ULL;
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_fpscr_image   = 0xFFF8000000000000ULL;
 // Rounding control RN, the two lowest FPSCR bits.
-static const ::boost::ulong_long_type ppc_rn_to_nearest  = 0x0; // ties to even
-static const ::boost::ulong_long_type ppc_rn_toward_zero = 0x1; // truncate
-static const ::boost::ulong_long_type ppc_rn_upward      = 0x2; // toward +infinity
-static const ::boost::ulong_long_type ppc_rn_downward    = 0x3; // toward -infinity
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_to_nearest  = 0x0; // ties to even
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_toward_zero = 0x1; // truncate
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_upward      = 0x2; // toward +infinity
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_downward    = 0x3; // toward -infinity
 
-static const rounding_mode_struct mode_upward      = { ppc_fpscr_image | ppc_rn_upward };
-static const rounding_mode_struct mode_downward    = { ppc_fpscr_image | ppc_rn_downward };
-static const rounding_mode_struct mode_to_nearest  = { ppc_fpscr_image | ppc_rn_to_nearest };
-static const rounding_mode_struct mode_toward_zero = { ppc_fpscr_image | ppc_rn_toward_zero };
+// A static member of a class template is a single object in the whole program.
+template< ::boost::ulong_long_type Rn>
+struct ppc_mode
+{
+  static const rounding_mode_struct value;
+};
+
+template< ::boost::ulong_long_type Rn>
+const rounding_mode_struct ppc_mode<Rn>::value = { ppc_fpscr_image | Rn };
 
 struct ppc_rounding_control
 {
@@ -61,10 +66,10 @@ struct ppc_rounding_control
   static void get_rounding_mode(rounding_mode& mode)
   { __asm__ __volatile__ ("mffs %0" : "=f"(mode)); }
 
-  static void downward()    { set_rounding_mode(mode_downward.dmode);    }
-  static void upward()      { set_rounding_mode(mode_upward.dmode);      }
-  static void to_nearest()  { set_rounding_mode(mode_to_nearest.dmode);  }
-  static void toward_zero() { set_rounding_mode(mode_toward_zero.dmode); }
+  static void downward()    { set_rounding_mode(ppc_mode<ppc_rn_downward>::value.dmode);    }
+  static void upward()      { set_rounding_mode(ppc_mode<ppc_rn_upward>::value.dmode);      }
+  static void to_nearest()  { set_rounding_mode(ppc_mode<ppc_rn_to_nearest>::value.dmode);  }
+  static void toward_zero() { set_rounding_mode(ppc_mode<ppc_rn_toward_zero>::value.dmode); }
 };
 
 } // namespace detail

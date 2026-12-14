@@ -27,18 +27,15 @@ namespace interval_lib {
 namespace detail {
 
 // All exceptions masked; precision and rounding are added below.
-static const unsigned short x87_cw_base = x87_ic_affine | x87_reserved | x87_em_all;
+BOOST_INLINE_CONSTEXPR unsigned short x87_cw_base = x87_ic_affine | x87_reserved | x87_em_all;
 // The base | the precision of each type, so results need no rounding to memory.
-static const unsigned short x87_cw_f = x87_cw_base | x87_pc_24;
-static const unsigned short x87_cw_d = x87_cw_base | x87_pc_53;
-static const unsigned short x87_cw_l = x87_cw_base | x87_pc_64;
-// One control word per rounding mode: | the rounding field.
-static const fpu_rounding_modes rnd_mode_f = {
-  x87_cw_f | x87_rc_nearest, x87_cw_f | x87_rc_down, x87_cw_f | x87_rc_up, x87_cw_f | x87_rc_zero };
-static const fpu_rounding_modes rnd_mode_d = {
-  x87_cw_d | x87_rc_nearest, x87_cw_d | x87_rc_down, x87_cw_d | x87_rc_up, x87_cw_d | x87_rc_zero };
-static const fpu_rounding_modes rnd_mode_l = {
-  x87_cw_l | x87_rc_nearest, x87_cw_l | x87_rc_down, x87_cw_l | x87_rc_up, x87_cw_l | x87_rc_zero };
+BOOST_INLINE_CONSTEXPR unsigned short x87_cw_f = x87_cw_base | x87_pc_24;
+BOOST_INLINE_CONSTEXPR unsigned short x87_cw_d = x87_cw_base | x87_pc_53;
+BOOST_INLINE_CONSTEXPR unsigned short x87_cw_l = x87_cw_base | x87_pc_64;
+
+typedef x87_rnd_modes<x87_cw_f> rnd_mode_f;
+typedef x87_rnd_modes<x87_cw_d> rnd_mode_d;
+typedef x87_rnd_modes<x87_cw_l> rnd_mode_l;
 
 } // namespace detail
 
@@ -48,30 +45,30 @@ struct x86_fast_rounding_control;
 template<>
 struct x86_fast_rounding_control<float>: detail::x86_rounding
 {
-  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_f.to_nearest);  }
-  static void downward()    { set_rounding_mode(detail::rnd_mode_f.downward);    }
-  static void upward()      { set_rounding_mode(detail::rnd_mode_f.upward);      }
-  static void toward_zero() { set_rounding_mode(detail::rnd_mode_f.toward_zero); }
+  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_f::value.to_nearest);  }
+  static void downward()    { set_rounding_mode(detail::rnd_mode_f::value.downward);    }
+  static void upward()      { set_rounding_mode(detail::rnd_mode_f::value.upward);      }
+  static void toward_zero() { set_rounding_mode(detail::rnd_mode_f::value.toward_zero); }
   static const float& force_rounding(const float& r) { return r; }
 };
 
 template<>
 struct x86_fast_rounding_control<double>: detail::x86_rounding
 {
-  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_d.to_nearest);  }
-  static void downward()    { set_rounding_mode(detail::rnd_mode_d.downward);    }
-  static void upward()      { set_rounding_mode(detail::rnd_mode_d.upward);      }
-  static void toward_zero() { set_rounding_mode(detail::rnd_mode_d.toward_zero); }
+  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_d::value.to_nearest);  }
+  static void downward()    { set_rounding_mode(detail::rnd_mode_d::value.downward);    }
+  static void upward()      { set_rounding_mode(detail::rnd_mode_d::value.upward);      }
+  static void toward_zero() { set_rounding_mode(detail::rnd_mode_d::value.toward_zero); }
   static const double& force_rounding(const double& r) { return r; }
 };
 
 template<>
 struct x86_fast_rounding_control<long double>: detail::x86_rounding
 {
-  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_l.to_nearest);  }
-  static void downward()    { set_rounding_mode(detail::rnd_mode_l.downward);    }
-  static void upward()      { set_rounding_mode(detail::rnd_mode_l.upward);      }
-  static void toward_zero() { set_rounding_mode(detail::rnd_mode_l.toward_zero); }
+  static void to_nearest()  { set_rounding_mode(detail::rnd_mode_l::value.to_nearest);  }
+  static void downward()    { set_rounding_mode(detail::rnd_mode_l::value.downward);    }
+  static void upward()      { set_rounding_mode(detail::rnd_mode_l::value.upward);      }
+  static void toward_zero() { set_rounding_mode(detail::rnd_mode_l::value.toward_zero); }
   static const long double& force_rounding(const long double& r) { return r; }
 };
 

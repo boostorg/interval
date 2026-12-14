@@ -31,20 +31,25 @@ namespace detail {
 
     // FPCR fields; each has its own bits, so an FPCR image is their |.
     // Every bit not set here is 0: exception flags clear.
-    static const ::boost::long_long_type alpha_fpcr_ovfd = 0x0008000000000000LL; // bit 51: overflow does not trap
-    static const ::boost::long_long_type alpha_fpcr_ined = 0x4000000000000000LL; // bit 62: inexact does not trap
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_fpcr_ovfd = 0x0008000000000000LL; // bit 51: overflow does not trap
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_fpcr_ined = 0x4000000000000000LL; // bit 62: inexact does not trap
     // Dynamic rounding mode DYN, bits 58-59.
-    static const ::boost::long_long_type alpha_dyn_toward_zero = 0x0000000000000000LL; // truncate
-    static const ::boost::long_long_type alpha_dyn_downward    = 0x0400000000000000LL; // toward -infinity
-    static const ::boost::long_long_type alpha_dyn_to_nearest  = 0x0800000000000000LL; // ties to even
-    static const ::boost::long_long_type alpha_dyn_upward      = 0x0C00000000000000LL; // toward +infinity
-    // Both traps disabled; each mode below is this | one DYN value.
-    static const ::boost::long_long_type alpha_fpcr_base = alpha_fpcr_ined | alpha_fpcr_ovfd;
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_toward_zero = 0x0000000000000000LL; // truncate
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_downward    = 0x0400000000000000LL; // toward -infinity
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_to_nearest  = 0x0800000000000000LL; // ties to even
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_upward      = 0x0C00000000000000LL; // toward +infinity
+    // Both traps disabled; each mode is this | one DYN value.
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_fpcr_base = alpha_fpcr_ined | alpha_fpcr_ovfd;
 
-    static const rounding_mode_struct mode_upward      = { alpha_fpcr_base | alpha_dyn_upward };
-    static const rounding_mode_struct mode_downward    = { alpha_fpcr_base | alpha_dyn_downward };
-    static const rounding_mode_struct mode_to_nearest  = { alpha_fpcr_base | alpha_dyn_to_nearest };
-    static const rounding_mode_struct mode_toward_zero = { alpha_fpcr_base | alpha_dyn_toward_zero };
+    // A static member of a class template is a single object in the whole program.
+    template< ::boost::long_long_type Dyn>
+    struct alpha_mode
+    {
+    static const rounding_mode_struct value;
+    };
+
+    template< ::boost::long_long_type Dyn>
+    const rounding_mode_struct alpha_mode<Dyn>::value = { alpha_fpcr_base | Dyn };
 
     struct alpha_rounding_control
     {
@@ -56,10 +61,10 @@ namespace detail {
     static void get_rounding_mode(rounding_mode& mode)
     { __asm__ __volatile__ ("mf_fpcr %0" : "=f"(mode)); }
 
-    static void downward()    { set_rounding_mode(mode_downward.dmode);    }
-    static void upward()      { set_rounding_mode(mode_upward.dmode);      }
-    static void to_nearest()  { set_rounding_mode(mode_to_nearest.dmode);  }
-    static void toward_zero() { set_rounding_mode(mode_toward_zero.dmode); }
+    static void downward()    { set_rounding_mode(alpha_mode<alpha_dyn_downward>::value.dmode);    }
+    static void upward()      { set_rounding_mode(alpha_mode<alpha_dyn_upward>::value.dmode);      }
+    static void to_nearest()  { set_rounding_mode(alpha_mode<alpha_dyn_to_nearest>::value.dmode);  }
+    static void toward_zero() { set_rounding_mode(alpha_mode<alpha_dyn_toward_zero>::value.dmode); }
     };
 #elif defined(__digital__) || defined(__DECCXX)
 
