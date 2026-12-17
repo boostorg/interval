@@ -43,8 +43,8 @@ namespace detail {
 
     inline double alpha_mode(::boost::long_long_type dyn)
     {
-    const rounding_mode_struct m = { alpha_fpcr_base | dyn };
-    return m.dmode;
+      const rounding_mode_struct m = { alpha_fpcr_base | dyn };
+      return m.dmode;
     }
 
     struct alpha_rounding_control
