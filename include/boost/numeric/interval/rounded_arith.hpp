@@ -134,13 +134,14 @@ inline long double sqrt_rounded(const long double& x)
 // then both halvings are exact and x / 2 + y / 2 is the same midpoint.
 template<class T> inline T median_aux(const T& x, const T& y)
 {
-  T s = x + y;
   if (std::numeric_limits<T>::has_infinity) {
+    T s = x + y;
     const T inf = std::numeric_limits<T>::infinity();
     if ((s == inf || s == -inf) && x != inf && x != -inf && y != inf && y != -inf)
       return x / 2 + y / 2;
+    return s / 2;
   }
-  return s / 2;
+  return (x + y) / 2;
 }
 
 } // namespace detail

@@ -56,8 +56,18 @@ void test() {
   if (tiny > 0) BOOST_TEST_EQ(median(I(tiny, tiny)), tiny);
 }
 
+// the sum of two bounds of a type narrower than int is computed in int
+template<class T>
+void test_narrow(T a, T b, T m) {
+  typedef interval<T> I;
+  test_rounding<T, rounded_arith_exact<T> >(a, b, m);
+  test_interval<I>(a, b, m);
+}
+
 int main() {
   test<float>();
   test<double>();
+  test_narrow<short>(20000, 30000, 25000);
+  test_narrow<signed char>(93, 127, 110);
   return boost::report_errors();
 }
