@@ -30,8 +30,7 @@ namespace detail {
 // not see a rounding-mode change as a dependency, so it may compute the same
 // expression once for both ends of an interval (GCC bug 34678); reading one
 // operand afresh after the mode change makes each evaluation depend on a
-// value the compiler cannot reuse. Used by the rounded_arith_std primitives
-// and the sqrt bodies below.
+// value the compiler cannot reuse. Used by the rounded primitives below.
 template<class T> inline T reload_operand(const T& x, boost::false_type)
 { return x; }
 // Integers too: their conversion to T rounds in the current mode. The
@@ -236,14 +235,14 @@ struct rounded_arith_opp: Rounding {
   template<class U> T conv_down(U const &v, detail::conv_tag<detail::conv_unsigned>)
   { BOOST_DN(detail::reload_operand(v)); }
   template<class U> T conv_up  (U const &v) { BOOST_UP(v); }
-  T add_down(const T& x, const T& y) { BOOST_UP_NEG((-x) - y); }
-  T sub_down(const T& x, const T& y) { BOOST_UP_NEG(y - x); }
-  T mul_down(const T& x, const T& y) { BOOST_UP_NEG(x * (-y)); }
-  T div_down(const T& x, const T& y) { BOOST_UP_NEG(x / (-y)); }
-  T add_up  (const T& x, const T& y) { BOOST_UP(x + y); }
-  T sub_up  (const T& x, const T& y) { BOOST_UP(x - y); }
-  T mul_up  (const T& x, const T& y) { BOOST_UP(x * y); }
-  T div_up  (const T& x, const T& y) { BOOST_UP(x / y); }
+  T add_down(const T& x, const T& y) { BOOST_UP_NEG((-detail::reload_operand(x)) - y); }
+  T sub_down(const T& x, const T& y) { BOOST_UP_NEG(detail::reload_operand(y) - x); }
+  T mul_down(const T& x, const T& y) { BOOST_UP_NEG(detail::reload_operand(x) * (-y)); }
+  T div_down(const T& x, const T& y) { BOOST_UP_NEG(detail::reload_operand(x) / (-y)); }
+  T add_up  (const T& x, const T& y) { BOOST_UP(detail::reload_operand(x) + y); }
+  T sub_up  (const T& x, const T& y) { BOOST_UP(detail::reload_operand(x) - y); }
+  T mul_up  (const T& x, const T& y) { BOOST_UP(detail::reload_operand(x) * y); }
+  T div_up  (const T& x, const T& y) { BOOST_UP(detail::reload_operand(x) / y); }
   T median  (const T& x, const T& y) { BOOST_NR(detail::median_aux(x, y)); }
   T sqrt_down(const T& x)
   { BOOST_DN(detail::sqrt_rounded(detail::reload_operand(x))); }

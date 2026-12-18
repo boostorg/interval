@@ -114,6 +114,29 @@ void test_conv()
   }
 }
 
+// The caller computes the same expressions first, to nearest: the primitives
+// must not reuse those results either.
+template<class Rounding, class T>
+void test_caller()
+{
+  static volatile T in[] = { 1, 3, 10 };  // x = 1/3, y = 10: all four inexact
+  volatile T xv = T(in[0]) / T(in[1]);
+  T x = xv, y = in[2];
+  const T s[] = { x + y, x - y, x * y, x / y };
+  T dn[4], up[4];
+  {
+    Rounding rnd;
+    dn[0] = rnd.add_down(x, y); up[0] = rnd.add_up(x, y);
+    dn[1] = rnd.sub_down(x, y); up[1] = rnd.sub_up(x, y);
+    dn[2] = rnd.mul_down(x, y); up[2] = rnd.mul_up(x, y);
+    dn[3] = rnd.div_down(x, y); up[3] = rnd.div_up(x, y);
+  }
+  for (int i = 0; i < 4; ++i) {
+    BOOST_TEST(dn[i] < up[i]);
+    BOOST_TEST(dn[i] <= s[i] && s[i] <= up[i]);
+  }
+}
+
 template<class Rounding, class T>
 void test_policy()
 {
@@ -122,6 +145,7 @@ void test_policy()
   test_mul<Rounding, T>();
   test_div<Rounding, T>();
   test_int<Rounding, T>();
+  test_caller<Rounding, T>();
 }
 
 #if defined(CONTROL_EXACT_POLICY)
