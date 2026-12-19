@@ -29,12 +29,23 @@ namespace detail {
     double dmode;
     } rounding_mode_struct;
 
-    // set bits 59-58 (DYN),
-    // clear all exception bits and disable overflow (51) and inexact exceptions (62)
-    static const rounding_mode_struct mode_upward      = { 0x4C08000000000000LL };
-    static const rounding_mode_struct mode_downward    = { 0x4408000000000000LL };
-    static const rounding_mode_struct mode_to_nearest  = { 0x4808000000000000LL };
-    static const rounding_mode_struct mode_toward_zero = { 0x4008000000000000LL };
+    // FPCR fields; each has its own bits, so an FPCR image is their |.
+    // Every bit not set here is 0: exception flags clear.
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_fpcr_ovfd = 0x0008000000000000LL; // bit 51: overflow does not trap
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_fpcr_ined = 0x4000000000000000LL; // bit 62: inexact does not trap
+    // Dynamic rounding mode DYN, bits 58-59.
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_toward_zero = 0x0000000000000000LL; // truncate
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_downward    = 0x0400000000000000LL; // toward -infinity
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_to_nearest  = 0x0800000000000000LL; // ties to even
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_dyn_upward      = 0x0C00000000000000LL; // toward +infinity
+    // Both traps disabled; each mode is this | one DYN value.
+    BOOST_INLINE_CONSTEXPR ::boost::long_long_type alpha_fpcr_base = alpha_fpcr_ined | alpha_fpcr_ovfd;
+
+    inline double alpha_mode(::boost::long_long_type dyn)
+    {
+      const rounding_mode_struct m = { alpha_fpcr_base | dyn };
+      return m.dmode;
+    }
 
     struct alpha_rounding_control
     {
@@ -46,10 +57,10 @@ namespace detail {
     static void get_rounding_mode(rounding_mode& mode)
     { __asm__ __volatile__ ("mf_fpcr %0" : "=f"(mode)); }
 
-    static void downward()    { set_rounding_mode(mode_downward.dmode);    }
-    static void upward()      { set_rounding_mode(mode_upward.dmode);      }
-    static void to_nearest()  { set_rounding_mode(mode_to_nearest.dmode);  }
-    static void toward_zero() { set_rounding_mode(mode_toward_zero.dmode); }
+    static void downward()    { set_rounding_mode(alpha_mode(alpha_dyn_downward));    }
+    static void upward()      { set_rounding_mode(alpha_mode(alpha_dyn_upward));      }
+    static void to_nearest()  { set_rounding_mode(alpha_mode(alpha_dyn_to_nearest));  }
+    static void toward_zero() { set_rounding_mode(alpha_mode(alpha_dyn_toward_zero)); }
     };
 #elif defined(__digital__) || defined(__DECCXX)
 
