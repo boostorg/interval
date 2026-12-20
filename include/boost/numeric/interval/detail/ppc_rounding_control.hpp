@@ -28,10 +28,22 @@ typedef union {
   double dmode;
 } rounding_mode_struct;
 
-static const rounding_mode_struct mode_upward      = { 0xFFF8000000000002ULL };
-static const rounding_mode_struct mode_downward    = { 0xFFF8000000000003ULL };
-static const rounding_mode_struct mode_to_nearest  = { 0xFFF8000000000000ULL };
-static const rounding_mode_struct mode_toward_zero = { 0xFFF8000000000001ULL };
+// mtfsf 255 loads the FPSCR from the low word of a double, so each mode is
+// a double image: ppc_fpscr_image | one RN value.  The image's low word is 0
+// (flags clear, traps disabled, NI off); its high word only makes the double
+// a quiet NaN.
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_fpscr_image   = 0xFFF8000000000000ULL;
+// Rounding control RN, the two lowest FPSCR bits.
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_to_nearest  = 0x0; // ties to even
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_toward_zero = 0x1; // truncate
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_upward      = 0x2; // toward +infinity
+BOOST_INLINE_CONSTEXPR ::boost::ulong_long_type ppc_rn_downward    = 0x3; // toward -infinity
+
+inline double ppc_mode(::boost::ulong_long_type rn)
+{
+  const rounding_mode_struct m = { ppc_fpscr_image | rn };
+  return m.dmode;
+}
 
 struct ppc_rounding_control
 {
@@ -50,10 +62,10 @@ struct ppc_rounding_control
   static void get_rounding_mode(rounding_mode& mode)
   { __asm__ __volatile__ ("mffs %0" : "=f"(mode)); }
 
-  static void downward()    { set_rounding_mode(mode_downward.dmode);    }
-  static void upward()      { set_rounding_mode(mode_upward.dmode);      }
-  static void to_nearest()  { set_rounding_mode(mode_to_nearest.dmode);  }
-  static void toward_zero() { set_rounding_mode(mode_toward_zero.dmode); }
+  static void downward()    { set_rounding_mode(ppc_mode(ppc_rn_downward));    }
+  static void upward()      { set_rounding_mode(ppc_mode(ppc_rn_upward));      }
+  static void to_nearest()  { set_rounding_mode(ppc_mode(ppc_rn_to_nearest));  }
+  static void toward_zero() { set_rounding_mode(ppc_mode(ppc_rn_toward_zero)); }
 };
 
 } // namespace detail
