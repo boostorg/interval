@@ -596,8 +596,10 @@ jobs:
               "-DCMAKE_INSTALL_PREFIX=/tmp/cmake"
               "-B" "__build"
               "-Wno-dev"  # Make configuring more silent
+              "-DBUILD_CursesDialog=OFF"  # Disable ccmake
               "-DCMAKE_USE_SYSTEM_CURL=1"  # Avoid failures caused by newer (system) OpenSSL in CMake < 3.10
-              "-DCMAKE_CXX_FLAGS='-include cstdint -include limits'"  # Fix missing includes in CMake < 3.10
+              "-DCMAKE_CXX_FLAGS='-include cstdint -include limits -fpermissive'"  # Fix missing includes in CMake < 3.10; allow conversions from long to curl enums
+              "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"  # CMake >= 4 rejects the old minimums used in the sources of CMake < 3.24
             )
             cmake "${flags[@]}" .
             cmake --build __build -- -j 3
