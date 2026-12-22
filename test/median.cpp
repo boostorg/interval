@@ -61,6 +61,8 @@ template<class T>
 void test_int(T a, T b, T m) {
   typedef interval<T> I;
   test_rounding<T, rounded_arith_exact<T> >(a, b, m);
+  test_rounding<T, rounded_arith_std<T> >(a, b, m);
+  test_rounding<T, rounded_arith_opp<T> >(a, b, m);
   test_interval<I>(a, b, m);
 }
 
