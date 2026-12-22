@@ -133,16 +133,21 @@ inline long double sqrt_rounded(const long double& x)
 
 // (x + y) / 2, except when x + y overflows although x and y are finite:
 // then both halvings are exact and x / 2 + y / 2 is the same midpoint.
+template<class T> inline T median_inf(const T& x, const T& y, boost::true_type)
+{
+  T s = x + y;
+  const T inf = std::numeric_limits<T>::infinity();
+  if ((s == inf || s == -inf) && x != inf && x != -inf && y != inf && y != -inf)
+    return x / 2 + y / 2;
+  return s / 2;
+}
+// Without an infinity T needs only + and /; it may have no unary minus.
+template<class T> inline T median_inf(const T& x, const T& y, boost::false_type)
+{ return (x + y) / 2; }
 template<class T> inline T median_aux(const T& x, const T& y, boost::false_type)
 {
-  if (std::numeric_limits<T>::has_infinity) {
-    T s = x + y;
-    const T inf = std::numeric_limits<T>::infinity();
-    if ((s == inf || s == -inf) && x != inf && x != -inf && y != inf && y != -inf)
-      return x / 2 + y / 2;
-    return s / 2;
-  }
-  return (x + y) / 2;
+  return detail::median_inf(x, y, boost::integral_constant<bool,
+    std::numeric_limits<T>::has_infinity>());
 }
 // Integers: x + y can only overflow when x and y have the same sign, and
 // then x / 2 + y / 2 + (x % 2 + y % 2) / 2 is the same quotient without it.

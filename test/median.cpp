@@ -94,17 +94,14 @@ void test_unsigned() {
   test_int<T>(0, hi, hi / 2);
 }
 
-// a user-defined integer without %: median keeps (x + y) / 2
+// a user-defined integer without %, unary minus, < or !=: median is (x + y) / 2
 struct udint {
   int v;
   udint(int v_ = 0): v(v_) {}
-  udint operator-() const { return udint(-v); }
 };
 inline udint operator+(udint a, udint b) { return udint(a.v + b.v); }
 inline udint operator/(udint a, int b) { return udint(a.v / b); }
-inline bool operator<(udint a, udint b) { return a.v < b.v; }
 inline bool operator==(udint a, udint b) { return a.v == b.v; }
-inline bool operator!=(udint a, udint b) { return a.v != b.v; }
 inline std::ostream& operator<<(std::ostream& os, udint a) { return os << a.v; }
 namespace std {
 template<> struct numeric_limits<udint>: numeric_limits<int> {};
@@ -130,5 +127,7 @@ int main() {
 #endif
   test_rounding<udint, rounded_arith_exact<udint> >(-7, 2, -2);
   test_rounding<udint, rounded_arith_exact<udint> >(3, 6, 4);
+  test_rounding<udint, rounded_arith_std<udint> >(3, 6, 4);
+  test_rounding<udint, rounded_arith_opp<udint> >(3, 6, 4);
   return boost::report_errors();
 }
