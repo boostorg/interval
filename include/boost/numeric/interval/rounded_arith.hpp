@@ -15,6 +15,7 @@
 #include <boost/config/no_tr1/cmath.hpp>
 #include <boost/limits.hpp>
 #include <boost/type_traits/integral_constant.hpp>
+#include <boost/type_traits/is_integral.hpp>
 #include <boost/type_traits/remove_cv.hpp>
 #if defined(_MSC_VER) && defined(_M_IX86) && _M_IX86_FP >= 1
 #  include <emmintrin.h>
@@ -132,7 +133,7 @@ inline long double sqrt_rounded(const long double& x)
 
 // (x + y) / 2, except when x + y overflows although x and y are finite:
 // then both halvings are exact and x / 2 + y / 2 is the same midpoint.
-template<class T> inline T median_aux(const T& x, const T& y)
+template<class T> inline T median_aux(const T& x, const T& y, boost::false_type)
 {
   if (std::numeric_limits<T>::has_infinity) {
     T s = x + y;
@@ -142,6 +143,20 @@ template<class T> inline T median_aux(const T& x, const T& y)
     return s / 2;
   }
   return (x + y) / 2;
+}
+// Integers: x + y can only overflow when x and y have the same sign, and
+// then x / 2 + y / 2 + (x % 2 + y % 2) / 2 is the same quotient without it.
+template<class T> inline T median_aux(const T& x, const T& y, boost::true_type)
+{
+  if ((x < T()) == (y < T()))
+    return x / 2 + y / 2 + (x % 2 + y % 2) / 2;
+  return (x + y) / 2;
+}
+// Built-in integers only: every other type keeps the overload above that
+// needs no operator%.
+template<class T> inline T median_aux(const T& x, const T& y)
+{
+  return detail::median_aux(x, y, boost::is_integral<T>());
 }
 
 } // namespace detail

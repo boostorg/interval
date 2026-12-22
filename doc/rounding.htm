@@ -108,6 +108,10 @@ struct rounding {
   or upper bound (for <code>_up</code>) on the true mathematical result of
   the corresponding function. The function <code>median</code> computes the
   average of its two arguments rounded to its nearest representable number.
+  For built-in integer types it is <code>(x + y) / 2</code> rounded toward
+  zero, computed without overflow; a user-defined integer type keeps
+  <code>(x + y) / 2</code> as written, so it needs no <code>%</code> and
+  its sum can still overflow.
   The functions <code>int_down</code> and <code>int_up</code> compute the
   nearest integer smaller or bigger than their argument. Finally,
   <code>conv_down</code> and <code>conv_up</code> are responsible of the
