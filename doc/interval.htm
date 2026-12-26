@@ -80,6 +80,17 @@
             <tt>-ffp-exception-behavior=strict</tt> in addition prevents
             it.</li>
         <li>gcc requires <tt>-frounding-math</tt> to be specified.</li>
+        <li>When using SSE arithmetic with GCC or clang, avoid
+            <tt>-ffast-math</tt> both when compiling interval code and
+            when linking the executable. Even at link time alone, it can
+            add startup code that treats subnormal inputs and results as
+            zero. For example, dividing an interval containing only
+            <tt>DBL_MIN</tt> by 4 can then give [0, 0]. Changing the
+            rounding direction does not disable this behavior. If other
+            code needs <tt>-ffast-math</tt>, compile it separately and
+            omit the option from the link command. On compilers that
+            support it, <tt>-mno-daz-ftz</tt> at link time also prevents
+            this startup code from being linked.</li>
         <li>msvc requires <tt>/fp:strict</tt> to be specified, which means
             MSVC 10.0 and earlier will not work properly.</li>
       </ul>
