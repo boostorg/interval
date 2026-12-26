@@ -103,8 +103,46 @@ inline udint operator+(udint a, udint b) { return udint(a.v + b.v); }
 inline udint operator/(udint a, int b) { return udint(a.v / b); }
 inline bool operator==(udint a, udint b) { return a.v == b.v; }
 inline std::ostream& operator<<(std::ostream& os, udint a) { return os << a.v; }
+
+// the same with only one of the two operators: still (x + y) / 2
+struct only_mod: udint { only_mod(int v_): udint(v_) {} };
+inline only_mod operator+(only_mod a, only_mod b) { return only_mod(a.v + b.v); }
+inline only_mod operator/(only_mod a, int b) { return only_mod(a.v / b); }
+inline only_mod operator%(only_mod a, int b) { return only_mod(a.v % b); }
+
+struct only_less: udint { only_less(int v_): udint(v_) {} };
+inline only_less operator+(only_less a, only_less b) { return only_less(a.v + b.v); }
+inline only_less operator/(only_less a, int b) { return only_less(a.v / b); }
+inline bool operator<(only_less a, only_less b) { return a.v < b.v; }
+
+// a user-defined integer of fixed width with % and <, whose sum wraps
+struct wrapping {
+  int v; // -128 to 127
+  explicit wrapping(int v_): v(((v_ + 128) & 255) - 128) {}
+};
+inline wrapping operator+(wrapping a, wrapping b) { return wrapping(a.v + b.v); }
+inline wrapping operator/(wrapping a, int b) { return wrapping(a.v / b); }
+inline wrapping operator%(wrapping a, int b) { return wrapping(a.v % b); }
+inline bool operator<(wrapping a, wrapping b) { return a.v < b.v; }
+inline bool operator==(wrapping a, wrapping b) { return a.v == b.v; }
+inline std::ostream& operator<<(std::ostream& os, wrapping a) { return os << a.v; }
+
 namespace std {
 template<> struct numeric_limits<udint>: numeric_limits<int> {};
+template<> struct numeric_limits<only_mod>: numeric_limits<int> {};
+template<> struct numeric_limits<only_less>: numeric_limits<int> {};
+template<> struct numeric_limits<wrapping>: numeric_limits<signed char> {};
+}
+
+template<class Rounding>
+void test_wrapping() {
+  typedef wrapping W;
+  test_rounding<W, Rounding>(W(125), W(127), W(126));
+  test_rounding<W, Rounding>(W(126), W(127), W(126));
+  test_rounding<W, Rounding>(W(-128), W(-126), W(-127));
+  test_rounding<W, Rounding>(W(-128), W(-127), W(-127));
+  test_rounding<W, Rounding>(W(-128), W(127), W(0));
+  test_rounding<W, Rounding>(W(-5), W(-2), W(-3));
 }
 
 int main() {
@@ -129,5 +167,10 @@ int main() {
   test_rounding<udint, rounded_arith_exact<udint> >(3, 6, 4);
   test_rounding<udint, rounded_arith_std<udint> >(3, 6, 4);
   test_rounding<udint, rounded_arith_opp<udint> >(3, 6, 4);
+  test_rounding<only_mod, rounded_arith_exact<only_mod> >(3, 6, 4);
+  test_rounding<only_less, rounded_arith_exact<only_less> >(3, 6, 4);
+  test_wrapping<rounded_arith_exact<wrapping> >();
+  test_wrapping<rounded_arith_std<wrapping> >();
+  test_wrapping<rounded_arith_opp<wrapping> >();
   return boost::report_errors();
 }

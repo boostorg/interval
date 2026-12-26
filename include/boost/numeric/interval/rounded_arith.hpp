@@ -14,6 +14,8 @@
 #include <boost/numeric/interval/detail/bugs.hpp>
 #include <boost/config/no_tr1/cmath.hpp>
 #include <boost/limits.hpp>
+#include <boost/type_traits/has_less.hpp>
+#include <boost/type_traits/has_modulus.hpp>
 #include <boost/type_traits/integral_constant.hpp>
 #include <boost/type_traits/is_integral.hpp>
 #include <boost/type_traits/remove_cv.hpp>
@@ -153,15 +155,28 @@ template<class T> inline T median_aux(const T& x, const T& y, boost::false_type)
 // then x / 2 + y / 2 + (x % 2 + y % 2) / 2 is the same quotient without it.
 template<class T> inline T median_aux(const T& x, const T& y, boost::true_type)
 {
-  if ((x < T()) == (y < T()))
-    return x / 2 + y / 2 + (x % 2 + y % 2) / 2;
+  const T zero = static_cast<T>(0);
+  if ((x < zero) == (y < zero))
+    return x / 2 + y / 2 + static_cast<T>((x % 2 + y % 2) / 2);
   return (x + y) / 2;
 }
-// Built-in integers only: every other type keeps the overload above that
-// needs no operator%.
+// The integer form is used for built-in integers and for user-defined
+// integers of bounded range without an infinity that have % and <, such as
+// the fixed-width Boost.Multiprecision ones. Every other type keeps the
+// overload above that needs neither operator.
+template<class T, bool BoundedInteger> struct median_has_ops:
+  boost::integral_constant<bool,
+    boost::has_modulus<const T, int>::value && boost::has_less<const T>::value> {};
+template<class T> struct median_has_ops<T, false>: boost::false_type {};
+template<class T> struct median_is_integer:
+  boost::integral_constant<bool, boost::is_integral<T>::value ||
+    median_has_ops<T, std::numeric_limits<T>::is_integer &&
+                      std::numeric_limits<T>::is_bounded &&
+                      !std::numeric_limits<T>::has_infinity>::value> {};
 template<class T> inline T median_aux(const T& x, const T& y)
 {
-  return detail::median_aux(x, y, boost::is_integral<T>());
+  return detail::median_aux(x, y, boost::integral_constant<bool,
+    median_is_integer<T>::value>());
 }
 
 } // namespace detail

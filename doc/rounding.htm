@@ -110,8 +110,16 @@ struct rounding {
   average of its two arguments rounded to its nearest representable number.
   For built-in integer types, the <code>rounded_arith_...</code> classes of
   the library compute <code>(x + y) / 2</code> rounded toward zero without
-  overflow; for a user-defined integer type they evaluate
-  <code>(x + y) / 2</code> as written, so the sum must not overflow.
+  overflow. They do the same for a user-defined integer type <code>T</code>
+  whose <code>std::numeric_limits</code> sets <code>is_integer</code> and
+  <code>is_bounded</code> but not <code>has_infinity</code>, if
+  <code>x &lt; y</code> and <code>x % 2</code> are valid for constant
+  operands. Such a type must be constructible from <code>0</code>, its
+  <code>operator/</code> must round toward zero, <code>x % 2</code> must be
+  the matching remainder, and <code>(x % 2 + y % 2) / 2</code> must not
+  overflow and must be convertible to <code>T</code>. For any other user-defined
+  integer type without an infinity they evaluate <code>(x + y) / 2</code> as
+  written, so the sum must not overflow.
   The functions <code>int_down</code> and <code>int_up</code> compute the
   nearest integer smaller or bigger than their argument. Finally,
   <code>conv_down</code> and <code>conv_up</code> are responsible of the
