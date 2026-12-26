@@ -11,6 +11,7 @@
 #include <boost/numeric/interval.hpp>
 #include <boost/core/lightweight_test.hpp>
 #include <boost/limits.hpp>
+#include <ostream>
 #include <utility>
 
 using namespace boost::numeric;
@@ -37,8 +38,8 @@ template<class T>
 void test() {
   typedef interval<T> I;
   typedef interval<T, policies<save_state<rounded_arith_opp<T> >, checking_base<T> > > J;
-  const T big = std::numeric_limits<T>::max() / 4 * 3; // the sum of two of them overflows
-  const T top = std::numeric_limits<T>::max();
+  const T big = (std::numeric_limits<T>::max)() / 4 * 3; // the sum of two of them overflows
+  const T top = (std::numeric_limits<T>::max)();
   volatile T vb = big, vt = top, two = 2;
   const T m = vb / two + vt / two;  // both halvings are exact
   BOOST_TEST(m > big && m < top);
@@ -56,18 +57,77 @@ void test() {
   if (tiny > 0) BOOST_TEST_EQ(median(I(tiny, tiny)), tiny);
 }
 
-// the sum of two bounds of a type narrower than int is computed in int
 template<class T>
-void test_narrow(T a, T b, T m) {
+void test_int(T a, T b, T m) {
   typedef interval<T> I;
   test_rounding<T, rounded_arith_exact<T> >(a, b, m);
+  test_rounding<T, rounded_arith_std<T> >(a, b, m);
+  test_rounding<T, rounded_arith_opp<T> >(a, b, m);
   test_interval<I>(a, b, m);
+}
+
+// x + y overflows when both bounds are near the same limit
+template<class T>
+void test_signed() {
+  const T lo = (std::numeric_limits<T>::min)();
+  const T hi = (std::numeric_limits<T>::max)();
+  test_int<T>(hi - 2, hi, hi - 1);
+  test_int<T>(hi - 1, hi, hi - 1);
+  test_int<T>(hi, hi, hi);
+  test_int<T>(lo, lo, lo);
+  test_int<T>(lo, lo + 2, lo + 1);
+  test_int<T>(lo + 1, lo + 3, lo + 2);
+  test_int<T>(lo, lo + 1, lo + 1); // rounded toward zero, as (x + y) / 2
+  test_int<T>(-3, -1, -2);
+  test_int<T>(-5, -2, -3);
+  // bounds of opposite signs keep (x + y) / 2
+  test_int<T>(lo, hi, 0);
+  test_int<T>(-4, 1, -1);
+}
+
+template<class T>
+void test_unsigned() {
+  const T hi = (std::numeric_limits<T>::max)();
+  test_int<T>(hi - 2, hi, hi - 1);
+  test_int<T>(hi - 1, hi, hi - 1);
+  test_int<T>(hi, hi, hi);
+  test_int<T>(0, hi, hi / 2);
+}
+
+// a user-defined integer without %, unary minus, < or !=: median is (x + y) / 2
+struct udint {
+  int v;
+  udint(int v_ = 0): v(v_) {}
+};
+inline udint operator+(udint a, udint b) { return udint(a.v + b.v); }
+inline udint operator/(udint a, int b) { return udint(a.v / b); }
+inline bool operator==(udint a, udint b) { return a.v == b.v; }
+inline std::ostream& operator<<(std::ostream& os, udint a) { return os << a.v; }
+namespace std {
+template<> struct numeric_limits<udint>: numeric_limits<int> {};
 }
 
 int main() {
   test<float>();
   test<double>();
-  test_narrow<short>(20000, 30000, 25000);
-  test_narrow<signed char>(93, 127, 110);
+  // the sum of two bounds of a type narrower than int is computed in int
+  test_int<short>(20000, 30000, 25000);
+  test_int<signed char>(93, 127, 110);
+  test_signed<signed char>();
+  test_signed<short>();
+  test_signed<int>();
+  test_signed<long>();
+  test_unsigned<unsigned char>();
+  test_unsigned<unsigned short>();
+  test_unsigned<unsigned>();
+  test_unsigned<unsigned long>();
+#if defined(BOOST_HAS_LONG_LONG)
+  test_signed<boost::long_long_type>();
+  test_unsigned<boost::ulong_long_type>();
+#endif
+  test_rounding<udint, rounded_arith_exact<udint> >(-7, 2, -2);
+  test_rounding<udint, rounded_arith_exact<udint> >(3, 6, 4);
+  test_rounding<udint, rounded_arith_std<udint> >(3, 6, 4);
+  test_rounding<udint, rounded_arith_opp<udint> >(3, 6, 4);
   return boost::report_errors();
 }

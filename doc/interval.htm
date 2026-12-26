@@ -553,7 +553,8 @@ class interval
 
   <p><code>lower</code>, <code>upper</code>, <code>median</code> respectively
   compute the lower bound, the upper bound, and the median number of an
-  interval (<code>(lower+upper)/2</code> rounded to nearest).
+  interval (<code>(lower+upper)/2</code> rounded to nearest, or toward zero
+  for built-in integer types with the library's rounding policies).
   <code>width</code> computes the width of an interval
   (<code>upper-lower</code> rounded toward plus infinity). <code>norm</code>
   computes an upper bound of the interval in absolute value; it is a
