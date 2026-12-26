@@ -21,6 +21,7 @@
 #include <boost/numeric/interval/detail/division.hpp>
 #include <boost/numeric/interval/arith.hpp>
 #include <boost/numeric/interval/policies.hpp>
+#include <boost/limits.hpp>
 #include <algorithm>
 #include <cassert>
 #include <boost/config/no_tr1/cmath.hpp>
@@ -229,6 +230,9 @@ template< class I > inline
 I root_aux(typename I::base_type const &x, int k) // x and k are bigger than one
 {
   typedef typename I::base_type T;
+  // the root of +inf is +inf; the Newton step below would give NaN
+  if (std::numeric_limits<T>::has_infinity && x == std::numeric_limits<T>::infinity())
+    return I(x, x, true);
   T tk(k);
   I y(static_cast<T>(1), x, true);
   for(;;) {

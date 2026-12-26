@@ -10,6 +10,7 @@
 
 #include <boost/numeric/interval.hpp>
 #include <boost/core/lightweight_test.hpp>
+#include <boost/limits.hpp>
 
 // nth_root must leave the rounding mode as it found it. 1/3 is not
 // representable in a binary format, so one of 1/3 and -1/3 changes whenever
@@ -73,9 +74,35 @@ void test() {
   test_values<T>();
 }
 
+// Unbounded intervals need checking_base: the default checking policy
+// does not allow infinite bounds.
+void test_infinite() {
+  using namespace boost::numeric::interval_lib;
+  typedef boost::numeric::interval<double,
+    policies<save_state<rounded_transc_std<double> >, checking_base<double> > > I;
+  using boost::numeric::nth_root;
+  const double inf = std::numeric_limits<double>::infinity();
+  I r = nth_root(I(1, inf), 2);
+  BOOST_TEST_EQ(r.lower(), 1);
+  BOOST_TEST_EQ(r.upper(), inf);
+  r = nth_root(I(0, inf), 2);
+  BOOST_TEST_EQ(r.lower(), 0);
+  BOOST_TEST_EQ(r.upper(), inf);
+  r = nth_root(I(4, inf), 2);
+  BOOST_TEST(r.lower() <= 2 && r.lower() > 1.5);
+  BOOST_TEST_EQ(r.upper(), inf);
+  r = nth_root(I(-inf, -1), 3);
+  BOOST_TEST_EQ(r.lower(), -inf);
+  BOOST_TEST_EQ(r.upper(), -1);
+  r = nth_root(I(-inf, inf), 3);
+  BOOST_TEST_EQ(r.lower(), -inf);
+  BOOST_TEST_EQ(r.upper(), inf);
+}
+
 int main() {
   test<float>();
   test<double>();
   test_enclosure();
+  test_infinite();
   return boost::report_errors();
 }
