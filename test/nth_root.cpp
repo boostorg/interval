@@ -10,6 +10,7 @@
 
 #include <boost/numeric/interval.hpp>
 #include <boost/core/lightweight_test.hpp>
+#include <boost/limits.hpp>
 
 // nth_root must leave the rounding mode as it found it. 1/3 is not
 // representable in a binary format, so one of 1/3 and -1/3 changes whenever
@@ -63,6 +64,38 @@ void test_values() {
   BOOST_TEST(nth_root(I(-4, 9), 2).lower() == 0);
 }
 
+// The Newton iteration must not run on an infinite bound: it gives NaN.
+// checking_base shows the NaN, the default checking policy hides it.
+template<class T, class Checking>
+void test_infinite() {
+  using namespace boost::numeric::interval_lib;
+  typedef boost::numeric::interval<T, policies<rounded_math<T>, Checking> > I;
+  using boost::numeric::nth_root;
+  const T inf = std::numeric_limits<T>::infinity();
+  I r = nth_root(I(1, inf), 2);
+  BOOST_TEST_EQ(r.lower(), 1);
+  BOOST_TEST_EQ(r.upper(), inf);
+  r = nth_root(I(0, inf), 2);
+  BOOST_TEST_EQ(r.lower(), 0);
+  BOOST_TEST_EQ(r.upper(), inf);
+  r = nth_root(I(4, inf), 2);
+  BOOST_TEST(r.lower() <= 2 && r.lower() > 1.5);
+  BOOST_TEST_EQ(r.upper(), inf);
+  r = nth_root(I(-inf, -1), 3);
+  BOOST_TEST_EQ(r.lower(), -inf);
+  BOOST_TEST_EQ(r.upper(), -1);
+  r = nth_root(I(-inf, inf), 3);
+  BOOST_TEST_EQ(r.lower(), -inf);
+  BOOST_TEST_EQ(r.upper(), inf);
+  // 1/tiny overflows, so the lower bound is computed from +inf as well
+  const T tiny = std::numeric_limits<T>::denorm_min();
+  if (tiny > 0) {
+    r = nth_root(I(tiny, tiny), 2);
+    BOOST_TEST_EQ(r.lower(), 0);
+    BOOST_TEST(r.upper() > 0);
+  }
+}
+
 template<class T>
 void test() {
   test_rounding_mode<T>(0.5, 0.5, 2);
@@ -71,11 +104,17 @@ void test() {
   test_rounding_mode<T>(-27, -8, 3);
   test_rounding_mode<T>(-8, 27, 3);
   test_values<T>();
+  test_infinite<T, boost::numeric::interval_lib::checking_base<T> >();
+  test_infinite<T, boost::numeric::interval_lib::checking_strict<T> >();
 }
 
 int main() {
   test<float>();
   test<double>();
+  // IBM double-double long double (106 bits) does not follow the rounding
+  // mode.
+  if (std::numeric_limits<long double>::digits != 106)
+    test<long double>();
   test_enclosure();
   return boost::report_errors();
 }
