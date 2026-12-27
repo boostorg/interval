@@ -15,8 +15,11 @@
 
 namespace il = boost::numeric::interval_lib;
 
-inline float next_up(float x) { return nextafterf(x, std::numeric_limits<float>::infinity()); }
-inline double next_up(double x) { return nextafter(x, std::numeric_limits<double>::infinity()); }
+// Through memory: on x87, newlib returns x + x unrounded when the result overflows.
+inline float next_up(float x)
+{ volatile float r = nextafterf(x, std::numeric_limits<float>::infinity()); return r; }
+inline double next_up(double x)
+{ volatile double r = nextafter(x, std::numeric_limits<double>::infinity()); return r; }
 
 template<class T, class Rounding, class U> void check(U v)
 {
