@@ -56,6 +56,15 @@
   <code>interval&lt;T&gt;</code> just happens to pick the default policies
   for the type <code>T</code>.</p>
 
+  <p><span style="color: #FF0000; font-weight: bold">Caution!</span>
+  Boost.Interval in Boost 1.94 deprecates support for C++03 and will
+  require C++11 from Boost 1.96 onwards (see the <a href=
+  "https://lists.boost.org/archives/list/boost@lists.boost.org/thread/7XNSPRPYWLCYPQBNA3YXYCYWMUNLW7DZ/">discussion</a>).
+  When compiled as C++03, the headers print a message to that effect;
+  defining <code>BOOST_NUMERIC_INTERVAL_DISABLE_DEPRECATED_03_WARNING</code>
+  (or the Boost-wide <code>BOOST_DISABLE_PRAGMA_MESSAGE</code>) silences
+  it.</p>
+
   <p><span style="color: #FF0000; font-weight: bold">Warning!</span>
   Guaranteed interval arithmetic for native floating-point format is not
   supported on every combination of processor, operating system, and

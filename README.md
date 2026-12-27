@@ -1,3 +1,5 @@
+> **CAUTION**: Boost.Interval in Boost 1.94 deprecates support for C++03 and will require C++11 from Boost 1.96 onwards (see the [discussion](https://lists.boost.org/archives/list/boost@lists.boost.org/thread/7XNSPRPYWLCYPQBNA3YXYCYWMUNLW7DZ/)).
+
 Interval, part of the collection of [Boost C++ Libraries](https://github.com/boostorg), is intended to help manipulating mathematical intervals.
 
 ### License
