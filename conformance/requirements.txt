@@ -1,0 +1,4 @@
+# Python packages for itf1788.py (Python 3.10 or later)
+junitparser>=3.0
+pyparsing>=3.1
+requests>=2.25

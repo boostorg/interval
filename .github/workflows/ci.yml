@@ -559,7 +559,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest,       build_shared: "ON",  build_type: Debug, generator: "Unix Makefiles", self_contained_headers: "yes" }
-          - { os: ubuntu-latest,       build_shared: "OFF", build_type: Debug, generator: "Unix Makefiles" }
+          - { os: ubuntu-latest,       build_shared: "OFF", build_type: Debug, generator: "Unix Makefiles", conformance: "yes" }
           - { os: windows-2022,        build_shared: "ON",  build_type: Debug, generator: "Visual Studio 17 2022" }
           - { os: windows-2022,        build_shared: "OFF", build_type: Debug, generator: "Visual Studio 17 2022" }
           - { os: windows-2025-vs2026, build_shared: "OFF", build_type: Debug, generator: "Visual Studio 18 2026" }
@@ -631,6 +631,20 @@ jobs:
             cmake -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DBOOST_INCLUDE_LIBRARIES=$SELF -DBUILD_SHARED_LIBS=${{ matrix.build_shared }} -DBUILD_TESTING=ON -DBoost_VERBOSE=ON ${{ matrix.self_contained_headers && '-DBOOST_NUMERIC_INTERVAL_TEST_SELF_CONTAINED_HEADERS=ON' || '' }} ..
             cmake --build . --target tests --config ${{ matrix.build_type }} -j3
             ctest --output-on-failure --no-tests=error --build-config ${{ matrix.build_type }}
+
+      # A table in the job summary. It is a measurement and must never fail CI.
+      - name: IEEE 1788.1 conformance
+        if: matrix.conformance
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+            python3 -m venv "$RUNNER_TEMP/venv"
+            "$RUNNER_TEMP/venv/bin/pip" install -q -r "$BOOST_ROOT/libs/$SELF/conformance/requirements.txt"
+            cd "$BOOST_ROOT/__build_cmake_test__"
+            cmake -DBOOST_NUMERIC_INTERVAL_IEEE1788_CONFORMANCE=ON -DBOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR="$RUNNER_TEMP/ieee1788" -DPython3_EXECUTABLE="$RUNNER_TEMP/venv/bin/python" .
+            cmake --build . --target boost_numeric_interval-itf1788
+            ctest -V -R ieee1788
+            cat "$RUNNER_TEMP/ieee1788/ieee1788.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run CMake subdir tests
         run: |
