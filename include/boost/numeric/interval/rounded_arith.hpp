@@ -88,10 +88,9 @@ enum conv_kinds { conv_not_integer, conv_exact, conv_signed, conv_direct };
 template<class T, class U> struct conv_kind {
   typedef std::numeric_limits<T> lt;
   typedef std::numeric_limits<typename boost::remove_cv<U>::type> lu;
-  static const conv_kinds value =
-      lu::is_integer && lt::is_specialized && lt::radix == 2 && lu::digits <= lt::digits ? conv_exact
-    : boost::is_class<U>::value ? conv_direct
+  static const conv_kinds value = boost::is_class<U>::value ? conv_direct
     : !lu::is_integer ? conv_not_integer
+    : lt::is_specialized && lt::radix == 2 && lu::digits <= lt::digits ? conv_exact
     : lu::is_signed ? conv_signed : conv_direct;
 };
 template<conv_kinds K> struct conv_tag
