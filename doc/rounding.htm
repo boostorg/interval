@@ -458,14 +458,14 @@ template &lt;&gt; struct rounded_math&lt;long double&gt; : save_state&lt;rounded
   worse than the cost of the sign changes.</p>
 
   <p>The unary minus of an integer is not always exact: it wraps for
-  unsigned types and overflows at the minimum of two's complement types. So
-  <code>rounded_arith_opp::conv_down</code> converts an integer directly when
-  the base type holds all its values exactly, uses the opposite trick for the
-  other signed values, and switches the rounding mode only for unsigned types
-  and that minimum. It also switches the mode for a class, whose unary minus
-  may be missing or inexact. If the conversion of a class to the base type is
-  inexact, it must round in the current direction: <code>conv_down</code> and
-  <code>conv_up</code> only set the rounding mode.</p>
+  unsigned types and overflows at the minimum of bounded two's complement
+  types. So <code>rounded_arith_opp::conv_down</code> converts an integer
+  directly when the base type holds all its values exactly, uses the
+  opposite trick for the other signed values, and switches the rounding
+  mode only for unsigned types and that minimum. It also switches the mode for a
+  class, whose unary minus may be missing or inexact. The conversion of a
+  class to the base type must follow the current rounding mode if it is
+  inexact; otherwise the interval may not contain the value.</p>
 
   <h4>Speeding up consecutive operations</h4>
 
