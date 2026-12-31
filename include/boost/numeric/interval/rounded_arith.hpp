@@ -14,8 +14,7 @@
 #include <boost/numeric/interval/detail/bugs.hpp>
 #include <boost/config/no_tr1/cmath.hpp>
 #include <boost/limits.hpp>
-#include <boost/type_traits/has_less.hpp>
-#include <boost/type_traits/has_modulus.hpp>
+#include <boost/type_traits/enable_if.hpp>
 #include <boost/type_traits/integral_constant.hpp>
 #include <boost/type_traits/is_integral.hpp>
 #include <boost/type_traits/remove_cv.hpp>
@@ -24,6 +23,10 @@
 #endif
 
 namespace boost {
+
+// Defined by Boost.Multiprecision, which this library does not include.
+namespace multiprecision { template<class T> struct is_number; }
+
 namespace numeric {
 namespace interval_lib {
 
@@ -160,19 +163,16 @@ template<class T> inline T median_aux(const T& x, const T& y, boost::true_type)
     return x / 2 + y / 2 + static_cast<T>((x % 2 + y % 2) / 2);
   return (x + y) / 2;
 }
-// The integer form is used for built-in integers and for user-defined
-// integers of bounded range without an infinity that have % and <, such as
-// the fixed-width Boost.Multiprecision ones. Every other type keeps the
-// overload above that needs neither operator.
-template<class T, bool BoundedInteger> struct median_has_ops:
-  boost::integral_constant<bool,
-    boost::has_modulus<const T, int>::value && boost::has_less<const T>::value> {};
-template<class T> struct median_has_ops<T, false>: boost::false_type {};
-template<class T> struct median_is_integer:
-  boost::integral_constant<bool, boost::is_integral<T>::value ||
-    median_has_ops<T, std::numeric_limits<T>::is_integer &&
-                      std::numeric_limits<T>::is_bounded &&
-                      !std::numeric_limits<T>::has_infinity>::value> {};
+// The integer form is used for built-in integers and for the fixed-width
+// Boost.Multiprecision ones. Any other type may be unable to hold 0 or the
+// remainders, so it keeps the overload above, which needs only + and / if the
+// type has no infinity.
+template<class T, class Enable = void> struct median_is_integer:
+  boost::is_integral<T> {};
+template<class T> struct median_is_integer<T, typename
+    boost::enable_if_<boost::multiprecision::is_number<T>::value>::type>:
+  boost::integral_constant<bool, std::numeric_limits<T>::is_integer &&
+                                 std::numeric_limits<T>::is_bounded> {};
 template<class T> inline T median_aux(const T& x, const T& y)
 {
   return detail::median_aux(x, y, boost::integral_constant<bool,

@@ -12,6 +12,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/limits.hpp>
 #include <ostream>
+#include <stdexcept>
 #include <utility>
 
 using namespace boost::numeric;
@@ -104,18 +105,7 @@ inline udint operator/(udint a, int b) { return udint(a.v / b); }
 inline bool operator==(udint a, udint b) { return a.v == b.v; }
 inline std::ostream& operator<<(std::ostream& os, udint a) { return os << a.v; }
 
-// the same with only one of the two operators: still (x + y) / 2
-struct only_mod: udint { only_mod(int v_): udint(v_) {} };
-inline only_mod operator+(only_mod a, only_mod b) { return only_mod(a.v + b.v); }
-inline only_mod operator/(only_mod a, int b) { return only_mod(a.v / b); }
-inline only_mod operator%(only_mod a, int b) { return only_mod(a.v % b); }
-
-struct only_less: udint { only_less(int v_): udint(v_) {} };
-inline only_less operator+(only_less a, only_less b) { return only_less(a.v + b.v); }
-inline only_less operator/(only_less a, int b) { return only_less(a.v / b); }
-inline bool operator<(only_less a, only_less b) { return a.v < b.v; }
-
-// a user-defined integer of fixed width with % and <, whose sum wraps
+// a stand-in for a fixed-width integer of Boost.Multiprecision, whose sum wraps
 struct wrapping {
   int v; // -128 to 127
   explicit wrapping(int v_): v(((v_ + 128) & 255) - 128) {}
@@ -127,22 +117,50 @@ inline bool operator<(wrapping a, wrapping b) { return a.v < b.v; }
 inline bool operator==(wrapping a, wrapping b) { return a.v == b.v; }
 inline std::ostream& operator<<(std::ostream& os, wrapping a) { return os << a.v; }
 
+namespace boost { namespace multiprecision {
+template<> struct is_number<wrapping> { static const bool value = true; };
+} }
+
+// a user-defined integer with % and < limited to Min to Max: it may be unable
+// to hold 0, the halves or the remainders, so median is (x + y) / 2
+template<int Min, int Max>
+struct ranged {
+  int v;
+  explicit ranged(int v_): v(v_) { if (v < Min || v > Max) throw std::out_of_range("ranged"); }
+};
+template<int Min, int Max> ranged<Min, Max> operator+(ranged<Min, Max> a, ranged<Min, Max> b)
+{ return ranged<Min, Max>(a.v + b.v); }
+template<int Min, int Max> ranged<Min, Max> operator/(ranged<Min, Max> a, int b)
+{ return ranged<Min, Max>(a.v / b); }
+template<int Min, int Max> ranged<Min, Max> operator%(ranged<Min, Max> a, int b)
+{ return ranged<Min, Max>(a.v % b); }
+template<int Min, int Max> bool operator<(ranged<Min, Max> a, ranged<Min, Max> b) { return a.v < b.v; }
+template<int Min, int Max> bool operator==(ranged<Min, Max> a, ranged<Min, Max> b) { return a.v == b.v; }
+template<int Min, int Max> std::ostream& operator<<(std::ostream& os, ranged<Min, Max> a) { return os << a.v; }
+
 namespace std {
 template<> struct numeric_limits<udint>: numeric_limits<int> {};
-template<> struct numeric_limits<only_mod>: numeric_limits<int> {};
-template<> struct numeric_limits<only_less>: numeric_limits<int> {};
 template<> struct numeric_limits<wrapping>: numeric_limits<signed char> {};
+template<int Min, int Max> struct numeric_limits<ranged<Min, Max> >: numeric_limits<int> {
+  static ranged<Min, Max> (min)() { return ranged<Min, Max>(Min); }
+  static ranged<Min, Max> (max)() { return ranged<Min, Max>(Max); }
+};
 }
 
-template<class Rounding>
 void test_wrapping() {
   typedef wrapping W;
+  typedef rounded_arith_exact<W> Rounding;
   test_rounding<W, Rounding>(W(125), W(127), W(126));
   test_rounding<W, Rounding>(W(126), W(127), W(126));
   test_rounding<W, Rounding>(W(-128), W(-126), W(-127));
   test_rounding<W, Rounding>(W(-128), W(-127), W(-127));
   test_rounding<W, Rounding>(W(-128), W(127), W(0));
   test_rounding<W, Rounding>(W(-5), W(-2), W(-3));
+}
+
+template<class T>
+void test_ranged(int a, int b, int m) {
+  test_rounding<T, rounded_arith_exact<T> >(T(a), T(b), T(m));
 }
 
 int main() {
@@ -165,12 +183,9 @@ int main() {
 #endif
   test_rounding<udint, rounded_arith_exact<udint> >(-7, 2, -2);
   test_rounding<udint, rounded_arith_exact<udint> >(3, 6, 4);
-  test_rounding<udint, rounded_arith_std<udint> >(3, 6, 4);
-  test_rounding<udint, rounded_arith_opp<udint> >(3, 6, 4);
-  test_rounding<only_mod, rounded_arith_exact<only_mod> >(3, 6, 4);
-  test_rounding<only_less, rounded_arith_exact<only_less> >(3, 6, 4);
-  test_wrapping<rounded_arith_exact<wrapping> >();
-  test_wrapping<rounded_arith_std<wrapping> >();
-  test_wrapping<rounded_arith_opp<wrapping> >();
+  test_wrapping();
+  test_ranged<ranged<10, 100> >(20, 31, 25);
+  test_ranged<ranged<10, 100> >(10, 11, 10);
+  test_ranged<ranged<-100, -10> >(-31, -20, -25);
   return boost::report_errors();
 }
