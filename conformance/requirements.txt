@@ -1,0 +1,4 @@
+# Python packages for itf1788.py (Python 3.10 or later)
+junitparser>=3.0
+pandas>=2.0
+tabulate>=0.9

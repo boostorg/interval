@@ -5,22 +5,15 @@
 
 # IEEE 1788.1 conformance report, only built on request:
 #   ITF1788=<clone of github.com/oheim/ITF1788> b2 libs/numeric/interval/conformance
-# It needs more Boost libraries than the library and its tests.  A wrong result does not
-# fail it.  The report is itf1788.xml and itf1788.md in the current directory.
+# Needs python3 with the packages in requirements.txt. Writes ieee1788.xml and ieee1788.md
+# to the current directory.
 
 import os ;
-import testing ;
-
-local suite = [ os.environ ITF1788 ] ;
 
 project
   :
   requirements
     <library>/boost/interval//boost_interval
-    <library>/boost/filesystem//boost_filesystem
-    <library>/boost/mp11//boost_mp11
-    <library>/boost/test//included
-    <library>/boost/variant2//boost_variant2
     <toolset>gcc:<cxxflags>-frounding-math
     <toolset>clang:<cxxflags>-frounding-math
     <toolset>msvc:<cxxflags>/fp\:strict
@@ -28,8 +21,16 @@ project
     <toolset>intel:<cxxflags>-fp-model=strict
   ;
 
-if $(suite)
+path-constant SCRIPT : itf1788.py ;
+SUITE = [ os.environ ITF1788 ] ;
+
+if $(SUITE)
 {
-  run itf1788.cpp
-    : --logger=JUNIT,warning,itf1788.xml --result_code=no -- $(suite)/itl itf1788.md ;
+  exe adapter : adapter.cpp ;
+  notfile report : @run-report : adapter ;
+}
+
+actions run-report
+{
+  python3 "$(SCRIPT)" "$(>)" "$(SUITE)/itl" .
 }

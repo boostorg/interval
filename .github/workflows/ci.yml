@@ -638,14 +638,15 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: |
-            cd "$BOOST_ROOT"
-            python3 tools/boostdep/depinst/depinst.py --exclude test --include conformance --git_args "--jobs $GIT_FETCH_JOBS" "$SELF"
             REPORT="$RUNNER_TEMP/ieee1788" && mkdir "$REPORT"
-            cmake "-DBOOST_INCLUDE_LIBRARIES=$SELF;filesystem;mp11;test;variant2" -DBUILD_TESTING=ON -DBOOST_NUMERIC_INTERVAL_IEEE1788_CONFORMANCE=ON -DBOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR="$REPORT" -B __build_conformance__ .
-            cmake --build __build_conformance__ --target boost_numeric_interval-ieee1788 -j3
-            (cd __build_conformance__ && ctest --output-on-failure --no-tests=error -R ieee1788)
+            python3 -m venv "$RUNNER_TEMP/venv"
+            "$RUNNER_TEMP/venv/bin/pip" install -q -r "$BOOST_ROOT/libs/$SELF/conformance/requirements.txt"
+            cd "$BOOST_ROOT/__build_cmake_test__"
+            cmake -DBOOST_NUMERIC_INTERVAL_IEEE1788_CONFORMANCE=ON -DBOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR="$REPORT" -DPython3_EXECUTABLE="$RUNNER_TEMP/venv/bin/python" .
+            cmake --build . --target boost_numeric_interval-itf1788
+            ctest --output-on-failure --no-tests=error -R ieee1788
             cat "$REPORT/ieee1788.md" >> "$GITHUB_STEP_SUMMARY"
-            sed "s|\(<!-- ieee1788 -->\).*\(<!-- /ieee1788 -->\)|\1$(tail -n 1 "$REPORT/ieee1788.md")\2|" "libs/$SELF/README.md" > "$REPORT/README.md"
+            sed "s|\(<!-- ieee1788 -->\).*\(<!-- /ieee1788 -->\)|\1$(tail -n 1 "$REPORT/ieee1788.md")\2|" "$BOOST_ROOT/libs/$SELF/README.md" > "$REPORT/README.md"
 
       - name: Keep the README with the current conformance numbers
         if: matrix.conformance

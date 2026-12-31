@@ -73,8 +73,8 @@ if(MSVC)
   boost_test(TYPE run SOURCES msvc_x64_flags.cpp)
 endif()
 
-# IEEE 1788.1 conformance report (../conformance): downloads a test suite and needs more Boost
-# libraries, so it is off by default and kept out of test/. A low pass rate does not fail it.
+# IEEE 1788.1 conformance report (../conformance): downloads a test suite and needs Python
+# packages, so it is off by default and kept out of test/. A low pass rate does not fail it.
 option(BOOST_NUMERIC_INTERVAL_IEEE1788_CONFORMANCE "Run the ITF1788 conformance report" OFF)
 
 if(BOOST_NUMERIC_INTERVAL_IEEE1788_CONFORMANCE)
