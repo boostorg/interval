@@ -96,6 +96,17 @@ struct nmint {
 };
 inline bool operator<=(const nmint& a, const nmint& b)
 { return a.val <= b.val; }
+// Trivially copyable, and wider than two registers.
+struct pint { ll val, pad[2]; operator double() const { return static_cast<double>(val); } };
+inline bool operator<=(const pint& a, const pint& b)
+{ return a.val <= b.val; }
+// Used through a reference to its base; a copy would slice it.
+struct vint { virtual ~vint() {} virtual operator double() const { return 0; } };
+struct vint_ll: vint {
+  ll val;
+  explicit vint_ll(ll v): val(v) {}
+  operator double() const { return static_cast<double>(val); }
+};
 
 namespace std {
 template<> struct numeric_limits<smint>: numeric_limits<int> {
@@ -108,6 +119,8 @@ template<> struct numeric_limits<nmint>: numeric_limits<smint> {
   static nmint min BOOST_PREVENT_MACRO_SUBSTITUTION () { return nmint(0); }
   static nmint max BOOST_PREVENT_MACRO_SUBSTITUTION () { return nmint(0); }
 };
+template<> struct numeric_limits<pint>: numeric_limits<ll> {};
+template<> struct numeric_limits<vint>: numeric_limits<ll> {};
 template<> struct numeric_limits<umint>: numeric_limits<ull> {
   static umint min BOOST_PREVENT_MACRO_SUBSTITUTION () { return umint(0); }
   static umint max BOOST_PREVENT_MACRO_SUBSTITUTION ()
@@ -138,6 +151,12 @@ void test_udt()
   check_udt<I>("smint -2^53-1", smint(-p53 - 1), -two53 - 2, -two53);
   check_udt<I>("nmint 2^53+1", nmint(p53 + 1), two53, two53 + 2);
   check_udt<I>("nmint -2^53-1", nmint(-p53 - 1), -two53 - 2, -two53);
+  pint const p = { p53 + 1, { 0, 0 } };
+  check_udt<I>("pint 2^53+1", p, two53, two53 + 2);
+  vint_ll const d(p53 + 1);
+  vint const& base = d;
+  I const v(base);
+  BOOST_TEST(v.lower() == two53 && v.upper() == two53 + 2);
   check_udt<I>("umint 0", umint(0), 0.0, 0.0);
   check_udt<I>("umint 2^53+1", umint(static_cast<ull>(p53) + 1),
                two53, two53 + 2);

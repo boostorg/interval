@@ -63,7 +63,8 @@ template<class T> inline T reload_operand(const T& x, boost::true_type)
 #endif
 }
 template<class T> inline typename boost::enable_if_c<
-  std::numeric_limits<typename boost::remove_cv<T>::type>::is_integer,
+  std::numeric_limits<typename boost::remove_cv<T>::type>::is_integer
+    && !boost::is_class<T>::value,
   typename boost::remove_cv<T>::type>::type
 reload_operand(const T& x)
 {
@@ -71,7 +72,8 @@ reload_operand(const T& x)
   return reload_operand(y, boost::true_type());
 }
 template<class T> inline typename boost::enable_if_c<
-  !std::numeric_limits<typename boost::remove_cv<T>::type>::is_integer, const T&>::type
+  !std::numeric_limits<typename boost::remove_cv<T>::type>::is_integer
+    || boost::is_class<T>::value, const T&>::type
 reload_operand(const T& x)
 { return reload_operand(x, boost::false_type()); }
 inline float reload_operand(const float& x)
@@ -243,9 +245,8 @@ struct rounded_arith_opp: Rounding {
   template<class U> T conv_down(U const &v, detail::conv_tag<detail::conv_signed>)
   {
     typedef std::numeric_limits<typename boost::remove_cv<U>::type> lv;
-    // Only a bounded two's complement type overflows; min() and max() mean
-    // nothing when unbounded (cpp_int returns 0 for both).
-    if (lv::is_bounded && (lv::min)() < -(lv::max)() && v == (lv::min)())
+    // The minimum of a two's complement type overflows when negated.
+    if ((lv::min)() < -(lv::max)() && v == (lv::min)())
       return conv_down(v, detail::conv_tag<detail::conv_direct>());
     BOOST_UP_NEG(-detail::reload_operand(v));
   }
