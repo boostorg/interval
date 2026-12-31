@@ -39,8 +39,8 @@ template<class T>
 void test() {
   typedef interval<T> I;
   typedef interval<T, policies<save_state<rounded_arith_opp<T> >, checking_base<T> > > J;
-  const T big = (std::numeric_limits<T>::max)() / 4 * 3; // the sum of two of them overflows
-  const T top = (std::numeric_limits<T>::max)();
+  const T big = std::numeric_limits<T>::max() / 4 * 3; // the sum of two of them overflows
+  const T top = std::numeric_limits<T>::max();
   volatile T vb = big, vt = top, two = 2;
   const T m = vb / two + vt / two;  // both halvings are exact
   BOOST_TEST(m > big && m < top);
@@ -141,10 +141,7 @@ template<int Min, int Max> std::ostream& operator<<(std::ostream& os, ranged<Min
 namespace std {
 template<> struct numeric_limits<udint>: numeric_limits<int> {};
 template<> struct numeric_limits<wrapping>: numeric_limits<signed char> {};
-template<int Min, int Max> struct numeric_limits<ranged<Min, Max> >: numeric_limits<int> {
-  static ranged<Min, Max> (min)() { return ranged<Min, Max>(Min); }
-  static ranged<Min, Max> (max)() { return ranged<Min, Max>(Max); }
-};
+template<int Min, int Max> struct numeric_limits<ranged<Min, Max> >: numeric_limits<int> {};
 }
 
 void test_wrapping() {
