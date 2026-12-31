@@ -176,7 +176,7 @@ inline T median_aux(const T& x, const T& y, median_tag<median_infinity>)
 template<class T>
 inline T median_aux(const T& x, const T& y, median_tag<median_integer>)
 {
-  if ((x < 0) == (y < 0))
+  if (static_cast<bool>(x < 0) == static_cast<bool>(y < 0))
     return x / 2 + y / 2 + (x % 2 + y % 2) / 2;
   return (x + y) / 2;
 }

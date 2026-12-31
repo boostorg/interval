@@ -106,19 +106,22 @@ struct rounding {
   <code>atanh_up</code> is clear: each function returns number representable
   in the type <code>T</code> which is a lower bound (for <code>_down</code>)
   or upper bound (for <code>_up</code>) on the true mathematical result of
-  the corresponding function. The function <code>median</code> computes the
-  average of its two arguments rounded to its nearest representable number.
+  the corresponding function. For floating-point types, the function
+  <code>median</code> computes the average of its two arguments rounded to its
+  nearest representable number.
   For built-in integer types, and for user-defined types that
   <code>std::numeric_limits</code> describes as bounded integers without an
   infinity and for which <code>x &lt; 0</code> and
-  <code>x / 2 + y / 2 + (x % 2 + y % 2) / 2</code> compile and convert to
-  <code>bool</code> and <code>T</code>, the <code>rounded_arith_...</code>
+  <code>x / 2 + y / 2 + (x % 2 + y % 2) / 2</code> compile and convert
+  implicitly to <code>bool</code> and <code>T</code>, the <code>rounded_arith_...</code>
   classes of the library compute <code>(x + y) / 2</code> rounded toward zero
   without overflow. A user-defined type must then truncate in
   <code>/</code>, have a matching <code>%</code>, and return types from both
-  that can hold the halves, the remainders and 0. For any other type without
-  an infinity they evaluate <code>(x + y) / 2</code> as written, so the sum
-  must not overflow.
+  that can hold the halves, the remainders and 0. If <code>x &lt; 0</code>
+  converts 0 to <code>T</code>, <code>T</code> must be able to hold 0.
+  For every other type without an infinity they evaluate
+  <code>(x + y) / 2</code> as written, so the sum must not overflow. Compilers
+  without expression SFINAE treat every user-defined type this way.
   The functions <code>int_down</code> and <code>int_up</code> compute the
   nearest integer smaller or bigger than their argument. Finally,
   <code>conv_down</code> and <code>conv_up</code> are responsible of the
