@@ -15,6 +15,7 @@
 #include <boost/config/no_tr1/cmath.hpp>
 #include <boost/limits.hpp>
 #include <boost/type_traits/integral_constant.hpp>
+#include <boost/type_traits/is_integral.hpp>
 #include <boost/type_traits/remove_cv.hpp>
 #if defined(_MSC_VER) && defined(_M_IX86) && _M_IX86_FP >= 1
 #  include <emmintrin.h>
@@ -129,19 +130,61 @@ inline long double sqrt_rounded(const long double& x)
 { return sqrt_rounded(static_cast<double>(x)); }  // same format on MSVC
 #endif
 
+// Whether the integer form of median_aux below compiles for T.  It does for
+// the built-in integers, also where the compiler cannot test expressions.
+template<class T, bool BoundedInteger> struct median_has_ops {
+  template<int> struct size;
+  template<class U> static const U& arg();
+  static char is_t(const T&);
+  static char is_bool(bool);
+  template<class U> static char (&test(...))[2];
+#ifndef BOOST_NO_SFINAE_EXPR
+  template<class U> static char test(size<
+    sizeof(is_bool(arg<U>() < 0)) +
+    sizeof(is_t(arg<U>() / 2 + arg<U>() / 2 + (arg<U>() % 2 + arg<U>() % 2) / 2))>*);
+#endif
+  static const bool value = boost::is_integral<T>::value || sizeof(test<T>(0)) == 1;
+};
+template<class T> struct median_has_ops<T, false>: boost::false_type {};
+
+// How median_aux computes (x + y) / 2.
+enum median_kinds { median_infinity, median_integer, median_other };
+template<class T> struct median_kind {
+  typedef std::numeric_limits<T> lt;
+  static const median_kinds value = lt::has_infinity ? median_infinity
+    : median_has_ops<T, lt::is_integer && lt::is_bounded>::value ? median_integer
+    : median_other;
+};
+template<median_kinds K> struct median_tag
+  : boost::integral_constant<median_kinds, K> {};
+
 // (x + y) / 2, except when x + y overflows although x and y are finite:
 // then both halvings are exact and x / 2 + y / 2 is the same midpoint.
-template<class T> inline T median_aux(const T& x, const T& y)
+template<class T>
+inline T median_aux(const T& x, const T& y, median_tag<median_infinity>)
 {
-  if (std::numeric_limits<T>::has_infinity) {
-    T s = x + y;
-    const T inf = std::numeric_limits<T>::infinity();
-    if ((s == inf || s == -inf) && x != inf && x != -inf && y != inf && y != -inf)
-      return x / 2 + y / 2;
-    return s / 2;
-  }
+  T s = x + y;
+  const T inf = std::numeric_limits<T>::infinity();
+  if ((s == inf || s == -inf) && x != inf && x != -inf && y != inf && y != -inf)
+    return x / 2 + y / 2;
+  return s / 2;
+}
+// x + y can only overflow when x and y have the same sign, and then
+// x / 2 + y / 2 + (x % 2 + y % 2) / 2 is the same quotient without it.
+// T may be unable to hold 0 or the remainders, so do not convert them to T.
+template<class T>
+inline T median_aux(const T& x, const T& y, median_tag<median_integer>)
+{
+  if (static_cast<bool>(x < 0) == static_cast<bool>(y < 0))
+    return x / 2 + y / 2 + (x % 2 + y % 2) / 2;
   return (x + y) / 2;
 }
+// Any other type needs only + and /; it may have no unary minus.
+template<class T>
+inline T median_aux(const T& x, const T& y, median_tag<median_other>)
+{ return (x + y) / 2; }
+template<class T> inline T median_aux(const T& x, const T& y)
+{ return detail::median_aux(x, y, median_tag<median_kind<T>::value>()); }
 
 } // namespace detail
 
