@@ -2,22 +2,20 @@
 # Distributed under the Boost Software License, Version 1.0.
 # See accompanying file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt
 
-# IEEE 1788.1 conformance report from the ITF1788 suite, which is downloaded when the test runs.
-# Needs Python with the packages in requirements.txt.
+# IEEE 1788.1 conformance report. The ITF1788 suite (LGPL and Apache-2.0) is downloaded to
+# the build directory. A wrong result does not fail the test, an unreadable suite does.
 
-find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
-execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/itf1788.py --help
-  RESULT_VARIABLE missing_packages OUTPUT_QUIET ERROR_VARIABLE python_error)
-if(missing_packages)
-  message(FATAL_ERROR "${python_error}The conformance report needs: ${Python3_EXECUTABLE} -m pip install -r ${CMAKE_CURRENT_SOURCE_DIR}/requirements.txt")
-endif()
+include(FetchContent)
+FetchContent_Declare(itf1788
+  GIT_REPOSITORY https://github.com/oheim/ITF1788.git
+  GIT_TAG b6ee1e24d209c289f99a68ddc357839935799eae)
+FetchContent_MakeAvailable(itf1788)
 
-boost_test(TYPE link NAME itf1788 SOURCES adapter.cpp)
-
-set(BOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR ${CMAKE_CURRENT_BINARY_DIR}/report
+set(BOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR ${CMAKE_CURRENT_BINARY_DIR}
   CACHE PATH "Where the conformance report is written")
-add_test(NAME boost_numeric_interval-ieee1788
-  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/itf1788.py
-    --adapter $<TARGET_FILE:boost_numeric_interval-itf1788>
-    --out ${BOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR}
-    --build "CMake $<CONFIG>, ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, ${BOOST_TEST_COMPILE_OPTIONS}")
+
+boost_test(TYPE run NAME ieee1788 SOURCES itf1788.cpp
+  LINK_LIBRARIES Boost::filesystem Boost::included_unit_test_framework Boost::mp11 Boost::variant2
+  COMPILE_FEATURES cxx_std_11
+  ARGUMENTS --logger=JUNIT,warning,${BOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR}/ieee1788.xml
+    --result_code=no -- ${itf1788_SOURCE_DIR}/itl ${BOOST_NUMERIC_INTERVAL_IEEE1788_REPORT_DIR}/ieee1788.md)
