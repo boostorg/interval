@@ -3,7 +3,8 @@
 
 Downloads the suite at a pinned commit, parses it, runs its cases through the adapter
 (adapter.cpp, built by CMake with BOOST_NUMERIC_INTERVAL_IEEE1788_CONFORMANCE=ON)
-and writes a JUnit report, ieee1788.xml, and its counts per group, ieee1788.md.
+and writes a JUnit report, ieee1788.xml, its counts per group, ieee1788.md, and a copy
+of the README.md with the current numbers.
 A low pass rate is not an error; a suite or adapter that cannot be read or run is.
 The suite's files are LGPL and Apache-2.0: never commit them.
 
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import argparse, hashlib, io, math, pathlib, pickle, re, struct, subprocess, sys, tarfile
 from dataclasses import dataclass
-from typing import Literal, TypeAlias, cast
+from typing import Literal, NamedTuple, TypeAlias, cast
 
 import junitparser as jp
 import pyparsing as pp
@@ -265,16 +266,35 @@ def junit(cases: list[Case], results: list[Value | None],
 def is_decorated(c: Case) -> bool:
     return any(isinstance(v, Interval) and v.suffix is not None for v in c.args + c.expected)
 
-def summary(cases: list[Case], results: list[Value | None], xml: jp.JUnitXml) -> str:
+class Counts(NamedTuple):
+    passed: int
+    supported: int
+    missing: int
+    decorated: int
+
+def count(cases: list[Case], results: list[Value | None], xml: jp.JUnitXml) -> Counts:
     provided = {c.op for c, got in zip(cases, results) if got is not None}
     plain = [c for c in cases if not is_decorated(c)]
-    decorated = len(cases) - len(plain)
     missing = sum(c.op not in provided for c in plain)
-    supported = len(plain) - missing
     passed = sum(s.tests - s.failures - s.skipped for s in xml)
-    def share(n: int, of: int) -> str: return "%.1f %% (%d of %d)" % (100.0 * n / of if of else 0.0, n, of)
+    return Counts(passed, len(plain) - missing, missing, len(cases) - len(plain))
+
+def summary(n: Counts) -> str:
+    total = n.supported + n.missing + n.decorated
+    def share(k: int, of: int) -> str: return "%.1f %% (%d of %d)" % (100.0 * k / of if of else 0.0, k, of)
     return "IEEE 1788.1: %s pass. Supported functions: %s pass. Missing functions: %s. Decorated intervals: %s." % (
-        share(passed, len(cases)), share(passed, supported), share(missing, len(cases)), share(decorated, len(cases)))
+        share(n.passed, total), share(n.passed, n.supported), share(n.missing, total), share(n.decorated, total))
+
+def readme(text: str, n: Counts) -> str:
+    """README.md with the current numbers between its ieee1788 markers."""
+    numbers = ("of %d cases, %d are for functions the library has, and %d of these pass (%.1f %%); "
+               "%d need functions it does not have, and %d need decorated intervals, which it does not support."
+               % (n.supported + n.missing + n.decorated, n.supported, n.passed,
+                  100.0 * n.passed / n.supported if n.supported else 0.0, n.missing, n.decorated))
+    text, found = re.subn("(<!-- ieee1788 -->).*?(<!-- /ieee1788 -->)",
+                          lambda m: m[1] + numbers + m[2], text, flags=re.S)
+    if found != 1: raise SuiteError("README.md needs one pair of ieee1788 markers")
+    return text
 
 def table(xml: jp.JUnitXml) -> str:
     """The counts per group, in Markdown."""
@@ -307,7 +327,11 @@ def main() -> None:
     xml.write(str(o.out / "ieee1788.xml"), pretty=True)
     (o.out / "ieee1788.md").write_text(table(xml), encoding="utf-8")
 
-    print(summary(cases, results, xml))
+    n = count(cases, results, xml)
+    text = (HERE.parent / "README.md").read_text(encoding="utf-8")
+    (o.out / "README.md").write_text(readme(text, n), encoding="utf-8")
+
+    print(summary(n))
 
 if __name__ == "__main__":
     try: main()

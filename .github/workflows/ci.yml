@@ -646,6 +646,14 @@ jobs:
             ctest -V -R ieee1788
             cat "$RUNNER_TEMP/ieee1788/ieee1788.md" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Keep the README with the current conformance numbers
+        if: matrix.conformance
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readme
+          path: ${{ runner.temp }}/ieee1788/README.md
+
       - name: Run CMake subdir tests
         run: |
             cd "$BOOST_ROOT/libs/$SELF/test/cmake_subdir_test"
@@ -676,3 +684,39 @@ jobs:
                 export LD_LIBRARY_PATH="$BCM_INSTALL_PATH/lib:${LD_LIBRARY_PATH:-}"
             fi
             ctest --output-on-failure --no-tests=error --build-config ${{ matrix.build_type }}
+
+  # Opens one pull request when the conformance numbers in the README are out of date.
+  readme:
+    name: README conformance numbers
+    needs: cmake
+    if: github.repository == 'boostorg/interval' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: readme
+
+      - name: Propose the new numbers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: bot/conformance
+        run: |
+            if git diff --quiet; then echo "The numbers have not changed."; exit 0; fi
+            if git fetch -q --depth 1 origin "$BRANCH" && git diff --quiet FETCH_HEAD -- README.md; then
+              echo "Already proposed in $BRANCH."; exit 0
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "Update the conformance numbers in the README" README.md
+            git push -q --force origin "HEAD:refs/heads/$BRANCH"
+            if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+              gh pr create --base develop --head "$BRANCH" --title "Update the conformance numbers in the README" --body "The IEEE 1788.1 conformance step in CI measured new numbers."
+            fi
