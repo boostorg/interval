@@ -1,0 +1,36 @@
+# Copyright 2026 Sayan Samanta
+# Distributed under the Boost Software License, Version 1.0.
+# (See accompanying file LICENSE_1_0.txt or
+# copy at http://www.boost.org/LICENSE_1_0.txt)
+
+# IEEE 1788.1 conformance report, only built on request:
+#   ITF1788=<clone of github.com/oheim/ITF1788> b2 libs/numeric/interval/conformance
+# Needs python3 with the packages in requirements.txt. Writes ieee1788.xml and ieee1788.md
+# to the current directory.
+
+import os ;
+
+project
+  :
+  requirements
+    <library>/boost/interval//boost_interval
+    <toolset>gcc:<cxxflags>-frounding-math
+    <toolset>clang:<cxxflags>-frounding-math
+    <toolset>msvc:<cxxflags>/fp\:strict
+    <toolset>clang-win:<cxxflags>/fp\:strict
+    <toolset>intel:<cxxflags>-fp-model=strict
+  ;
+
+path-constant SCRIPT : itf1788.py ;
+SUITE = [ os.environ ITF1788 ] ;
+
+if $(SUITE)
+{
+  exe adapter : adapter.cpp ;
+  notfile report : @run-report : adapter ;
+}
+
+actions run-report
+{
+  python3 "$(SCRIPT)" "$(>)" "$(SUITE)/itl" .
+}
