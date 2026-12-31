@@ -14,7 +14,6 @@
 #include <boost/numeric/interval/detail/bugs.hpp>
 #include <boost/config/no_tr1/cmath.hpp>
 #include <boost/core/addressof.hpp>
-#include <boost/core/enable_if.hpp>
 #include <boost/limits.hpp>
 #include <boost/type_traits/integral_constant.hpp>
 #include <boost/type_traits/is_class.hpp>
@@ -34,8 +33,9 @@ namespace detail {
 // expression once for both ends of an interval (GCC bug 34678); reading one
 // operand afresh after the mode change makes each evaluation depend on a
 // value the compiler cannot reuse. Used by the rounded primitives below.
-// Classes and __float128 too, by reference: a copy would slice a derived object.
-template<class T> inline const T& reload_operand(const T& x, boost::false_type)
+// Other types by address, not by copy: a copy would slice a derived object.
+// The "memory" clobber makes the compiler read the operand again.
+template<class T> inline const T& reload_operand(const T& x)
 {
 #if defined(__GNUC__)
   const T* p = boost::addressof(x);
@@ -45,37 +45,6 @@ template<class T> inline const T& reload_operand(const T& x, boost::false_type)
   return x;
 #endif
 }
-// Integers too: their conversion to T rounds in the current mode. The
-// "memory" clobber keeps it after the mode change.
-template<class T> inline T reload_operand(const T& x, boost::true_type)
-{
-#if defined(__GNUC__)
-  T r_ = x;
-#  if defined(__clang__) || __GNUC__ < 7
-  // These reject "+rm" for a class.
-  __asm__ __volatile__ ("" : "+m"(r_) : : "memory");
-#  else
-  __asm__ __volatile__ ("" : "+rm"(r_) : : "memory");
-#  endif
-  return r_;
-#else
-  return x;
-#endif
-}
-template<class T> inline typename boost::enable_if_c<
-  std::numeric_limits<typename boost::remove_cv<T>::type>::is_integer
-    && !boost::is_class<T>::value,
-  typename boost::remove_cv<T>::type>::type
-reload_operand(const T& x)
-{
-  typename boost::remove_cv<T>::type y = x;
-  return reload_operand(y, boost::true_type());
-}
-template<class T> inline typename boost::enable_if_c<
-  !std::numeric_limits<typename boost::remove_cv<T>::type>::is_integer
-    || boost::is_class<T>::value, const T&>::type
-reload_operand(const T& x)
-{ return reload_operand(x, boost::false_type()); }
 inline float reload_operand(const float& x)
 { volatile float v = x; return v; }
 inline double reload_operand(const double& x)
