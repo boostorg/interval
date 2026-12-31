@@ -11,6 +11,7 @@
 #include <boost/numeric/interval.hpp>
 #include <boost/core/lightweight_test.hpp>
 #include <boost/limits.hpp>
+#include <climits>
 #include <ostream>
 #include <stdexcept>
 #include <utility>
@@ -105,10 +106,25 @@ inline udint operator/(udint a, int b) { return udint(a.v / b); }
 inline bool operator==(udint a, udint b) { return a.v == b.v; }
 inline std::ostream& operator<<(std::ostream& os, udint a) { return os << a.v; }
 
-// a stand-in for a fixed-width integer of Boost.Multiprecision, whose sum wraps
+// % without <
+struct only_mod: udint { only_mod(int v_): udint(v_) {} };
+inline only_mod operator+(only_mod a, only_mod b) { return only_mod(a.v + b.v); }
+inline only_mod operator/(only_mod a, int b) { return only_mod(a.v / b); }
+inline only_mod operator%(only_mod a, int b) { return only_mod(a.v % b); }
+
+// % and < only through int, so that x / 2 + x % 2 is ambiguous
+struct convertible: udint {
+  convertible(int v_): udint(v_) {}
+  operator int() const { return v; }
+};
+inline convertible operator+(convertible a, convertible b) { return convertible(a.v + b.v); }
+inline convertible operator/(convertible a, int b) { return convertible(a.v / b); }
+inline bool operator==(convertible a, convertible b) { return a.v == b.v; }
+
+// a user-defined integer of fixed width with % and <, whose sum wraps
 struct wrapping {
   int v; // -128 to 127
-  explicit wrapping(int v_): v(((v_ + 128) & 255) - 128) {}
+  wrapping(int v_): v(((v_ + 128) & 255) - 128) {}
 };
 inline wrapping operator+(wrapping a, wrapping b) { return wrapping(a.v + b.v); }
 inline wrapping operator/(wrapping a, int b) { return wrapping(a.v / b); }
@@ -117,29 +133,24 @@ inline bool operator<(wrapping a, wrapping b) { return a.v < b.v; }
 inline bool operator==(wrapping a, wrapping b) { return a.v == b.v; }
 inline std::ostream& operator<<(std::ostream& os, wrapping a) { return os << a.v; }
 
-namespace boost { namespace multiprecision {
-template<> struct is_number<wrapping> { static const bool value = true; };
-} }
-
-// a user-defined integer with % and < limited to Min to Max: it may be unable
-// to hold 0, the halves or the remainders, so median is (x + y) / 2
+// a user-defined integer limited to Min to Max, which may leave out 0; as in
+// Boost.Safe Numerics, the results of its operators have a wider type
 template<int Min, int Max>
 struct ranged {
   int v;
-  explicit ranged(int v_): v(v_) { if (v < Min || v > Max) throw std::out_of_range("ranged"); }
+  ranged(int v_): v(v_) { if (v < Min || v > Max) throw std::out_of_range("ranged"); }
 };
-template<int Min, int Max> ranged<Min, Max> operator+(ranged<Min, Max> a, ranged<Min, Max> b)
-{ return ranged<Min, Max>(a.v + b.v); }
-template<int Min, int Max> ranged<Min, Max> operator/(ranged<Min, Max> a, int b)
-{ return ranged<Min, Max>(a.v / b); }
-template<int Min, int Max> ranged<Min, Max> operator%(ranged<Min, Max> a, int b)
-{ return ranged<Min, Max>(a.v % b); }
-template<int Min, int Max> bool operator<(ranged<Min, Max> a, ranged<Min, Max> b) { return a.v < b.v; }
+template<int Min, int Max> int operator+(ranged<Min, Max> a, ranged<Min, Max> b) { return a.v + b.v; }
+template<int Min, int Max> int operator/(ranged<Min, Max> a, int b) { return a.v / b; }
+template<int Min, int Max> int operator%(ranged<Min, Max> a, int b) { return a.v % b; }
+template<int Min, int Max> bool operator<(ranged<Min, Max> a, int b) { return a.v < b; }
 template<int Min, int Max> bool operator==(ranged<Min, Max> a, ranged<Min, Max> b) { return a.v == b.v; }
 template<int Min, int Max> std::ostream& operator<<(std::ostream& os, ranged<Min, Max> a) { return os << a.v; }
 
 namespace std {
 template<> struct numeric_limits<udint>: numeric_limits<int> {};
+template<> struct numeric_limits<only_mod>: numeric_limits<int> {};
+template<> struct numeric_limits<convertible>: numeric_limits<int> {};
 template<> struct numeric_limits<wrapping>: numeric_limits<signed char> {};
 template<int Min, int Max> struct numeric_limits<ranged<Min, Max> >: numeric_limits<int> {};
 }
@@ -180,9 +191,14 @@ int main() {
 #endif
   test_rounding<udint, rounded_arith_exact<udint> >(-7, 2, -2);
   test_rounding<udint, rounded_arith_exact<udint> >(3, 6, 4);
+  test_rounding<only_mod, rounded_arith_exact<only_mod> >(3, 6, 4);
+  test_rounding<convertible, rounded_arith_exact<convertible> >(3, 6, 4);
   test_wrapping();
   test_ranged<ranged<10, 100> >(20, 31, 25);
+  test_ranged<ranged<10, 100> >(21, 31, 26);
   test_ranged<ranged<10, 100> >(10, 11, 10);
   test_ranged<ranged<-100, -10> >(-31, -20, -25);
+  test_ranged<ranged<-100, -10> >(-31, -21, -26);
+  test_ranged<ranged<10, INT_MAX> >(INT_MAX - 2, INT_MAX, INT_MAX - 1);
   return boost::report_errors();
 }

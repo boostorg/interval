@@ -14,19 +14,13 @@
 #include <boost/numeric/interval/detail/bugs.hpp>
 #include <boost/config/no_tr1/cmath.hpp>
 #include <boost/limits.hpp>
-#include <boost/type_traits/enable_if.hpp>
 #include <boost/type_traits/integral_constant.hpp>
-#include <boost/type_traits/is_integral.hpp>
 #include <boost/type_traits/remove_cv.hpp>
 #if defined(_MSC_VER) && defined(_M_IX86) && _M_IX86_FP >= 1
 #  include <emmintrin.h>
 #endif
 
 namespace boost {
-
-// Defined by Boost.Multiprecision, which this library does not include.
-namespace multiprecision { template<class T> struct is_number; }
-
 namespace numeric {
 namespace interval_lib {
 
@@ -136,9 +130,37 @@ inline long double sqrt_rounded(const long double& x)
 { return sqrt_rounded(static_cast<double>(x)); }  // same format on MSVC
 #endif
 
+// Whether the integer form of median_aux below compiles for T.
+template<class T, bool BoundedInteger> struct median_has_ops {
+  template<int> struct size;
+  template<class U> static const U& arg();
+  static char is_t(const T&);
+  static char is_bool(bool);
+  template<class U> static char (&test(...))[2];
+#ifndef BOOST_NO_SFINAE_EXPR
+  template<class U> static char test(size<
+    sizeof(is_bool(arg<U>() < 0)) +
+    sizeof(is_t(arg<U>() / 2 + arg<U>() / 2 + (arg<U>() % 2 + arg<U>() % 2) / 2))>*);
+#endif
+  static const bool value = sizeof(test<T>(0)) == 1;
+};
+template<class T> struct median_has_ops<T, false>: boost::false_type {};
+
+// How median_aux computes (x + y) / 2.
+enum median_kinds { median_infinity, median_integer, median_other };
+template<class T> struct median_kind {
+  typedef std::numeric_limits<T> lt;
+  static const median_kinds value = lt::has_infinity ? median_infinity
+    : median_has_ops<T, lt::is_integer && lt::is_bounded>::value ? median_integer
+    : median_other;
+};
+template<median_kinds K> struct median_tag
+  : boost::integral_constant<median_kinds, K> {};
+
 // (x + y) / 2, except when x + y overflows although x and y are finite:
 // then both halvings are exact and x / 2 + y / 2 is the same midpoint.
-template<class T> inline T median_inf(const T& x, const T& y, boost::true_type)
+template<class T>
+inline T median_aux(const T& x, const T& y, median_tag<median_infinity>)
 {
   T s = x + y;
   const T inf = std::numeric_limits<T>::infinity();
@@ -146,38 +168,22 @@ template<class T> inline T median_inf(const T& x, const T& y, boost::true_type)
     return x / 2 + y / 2;
   return s / 2;
 }
-// Without an infinity T needs only + and /; it may have no unary minus.
-template<class T> inline T median_inf(const T& x, const T& y, boost::false_type)
-{ return (x + y) / 2; }
-template<class T> inline T median_aux(const T& x, const T& y, boost::false_type)
+// x + y can only overflow when x and y have the same sign, and then
+// x / 2 + y / 2 + (x % 2 + y % 2) / 2 is the same quotient without it.
+// T may be unable to hold 0 or the remainders, so do not convert them to T.
+template<class T>
+inline T median_aux(const T& x, const T& y, median_tag<median_integer>)
 {
-  return detail::median_inf(x, y, boost::integral_constant<bool,
-    std::numeric_limits<T>::has_infinity>());
-}
-// Integers: x + y can only overflow when x and y have the same sign, and
-// then x / 2 + y / 2 + (x % 2 + y % 2) / 2 is the same quotient without it.
-template<class T> inline T median_aux(const T& x, const T& y, boost::true_type)
-{
-  const T zero = static_cast<T>(0);
-  if ((x < zero) == (y < zero))
-    return x / 2 + y / 2 + static_cast<T>((x % 2 + y % 2) / 2);
+  if ((x < 0) == (y < 0))
+    return x / 2 + y / 2 + (x % 2 + y % 2) / 2;
   return (x + y) / 2;
 }
-// The integer form is used for built-in integers and for the fixed-width
-// Boost.Multiprecision ones. Any other type may be unable to hold 0 or the
-// remainders, so it keeps the overload above, which needs only + and / if the
-// type has no infinity.
-template<class T, class Enable = void> struct median_is_integer:
-  boost::is_integral<T> {};
-template<class T> struct median_is_integer<T, typename
-    boost::enable_if_<boost::multiprecision::is_number<T>::value>::type>:
-  boost::integral_constant<bool, std::numeric_limits<T>::is_integer &&
-                                 std::numeric_limits<T>::is_bounded> {};
+// Any other type needs only + and /; it may have no unary minus.
+template<class T>
+inline T median_aux(const T& x, const T& y, median_tag<median_other>)
+{ return (x + y) / 2; }
 template<class T> inline T median_aux(const T& x, const T& y)
-{
-  return detail::median_aux(x, y, boost::integral_constant<bool,
-    median_is_integer<T>::value>());
-}
+{ return detail::median_aux(x, y, median_tag<median_kind<T>::value>()); }
 
 } // namespace detail
 
