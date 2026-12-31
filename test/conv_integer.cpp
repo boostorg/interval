@@ -64,7 +64,7 @@ void test_double()
 #if defined(BOOST_HAS_LONG_LONG)
 // User-defined integers shaped like Boost.Multiprecision: two words with a
 // user copy, so not held in a register; smint is unbounded, so min() ==
-// max() == 0; umint has no unary minus.
+// max() == 0; umint and nmint have no unary minus.
 typedef boost::long_long_type ll;
 typedef boost::ulong_long_type ull;
 struct smint {
@@ -88,6 +88,25 @@ struct umint {
 };
 inline bool operator<=(const umint& a, const umint& b)
 { return a.mag <= b.mag; }
+struct nmint {
+  ll val, unused;
+  explicit nmint(ll v): val(v), unused(0) {}
+  nmint(const nmint& o): val(o.val), unused(0) {}
+  operator double() const { return static_cast<double>(val); }
+};
+inline bool operator<=(const nmint& a, const nmint& b)
+{ return a.val <= b.val; }
+// Trivially copyable, and wider than two registers.
+struct pint { ll val, pad[2]; operator double() const { return static_cast<double>(val); } };
+inline bool operator<=(const pint& a, const pint& b)
+{ return a.val <= b.val; }
+// Used through a reference to its base; a copy would slice it.
+struct vint { virtual ~vint() {} virtual operator double() const { return 0; } };
+struct vint_ll: vint {
+  ll val;
+  explicit vint_ll(ll v): val(v) {}
+  operator double() const { return static_cast<double>(val); }
+};
 
 namespace std {
 template<> struct numeric_limits<smint>: numeric_limits<int> {
@@ -96,6 +115,12 @@ template<> struct numeric_limits<smint>: numeric_limits<int> {
   static smint min BOOST_PREVENT_MACRO_SUBSTITUTION () { return smint(0); }
   static smint max BOOST_PREVENT_MACRO_SUBSTITUTION () { return smint(0); }
 };
+template<> struct numeric_limits<nmint>: numeric_limits<smint> {
+  static nmint min BOOST_PREVENT_MACRO_SUBSTITUTION () { return nmint(0); }
+  static nmint max BOOST_PREVENT_MACRO_SUBSTITUTION () { return nmint(0); }
+};
+template<> struct numeric_limits<pint>: numeric_limits<ll> {};
+template<> struct numeric_limits<vint>: numeric_limits<ll> {};
 template<> struct numeric_limits<umint>: numeric_limits<ull> {
   static umint min BOOST_PREVENT_MACRO_SUBSTITUTION () { return umint(0); }
   static umint max BOOST_PREVENT_MACRO_SUBSTITUTION ()
@@ -124,6 +149,14 @@ void test_udt()
   check_udt<I>("smint 0", smint(0), 0.0, 0.0);
   check_udt<I>("smint 2^53+1", smint(p53 + 1), two53, two53 + 2);
   check_udt<I>("smint -2^53-1", smint(-p53 - 1), -two53 - 2, -two53);
+  check_udt<I>("nmint 2^53+1", nmint(p53 + 1), two53, two53 + 2);
+  check_udt<I>("nmint -2^53-1", nmint(-p53 - 1), -two53 - 2, -two53);
+  pint const p = { p53 + 1, { 0, 0 } };
+  check_udt<I>("pint 2^53+1", p, two53, two53 + 2);
+  vint_ll const d(p53 + 1);
+  vint const& base = d;
+  I const v(base);
+  BOOST_TEST(v.lower() == two53 && v.upper() == two53 + 2);
   check_udt<I>("umint 0", umint(0), 0.0, 0.0);
   check_udt<I>("umint 2^53+1", umint(static_cast<ull>(p53) + 1),
                two53, two53 + 2);

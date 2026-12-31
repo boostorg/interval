@@ -15,6 +15,7 @@ target_include_directories(boost_numeric_interval INTERFACE include)
 target_link_libraries(boost_numeric_interval
   INTERFACE
     Boost::config
+    Boost::core
     Boost::detail
     Boost::logic
     Boost::type_traits

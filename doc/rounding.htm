@@ -462,13 +462,10 @@ template &lt;&gt; struct rounded_math&lt;long double&gt; : save_state&lt;rounded
   types. So <code>rounded_arith_opp::conv_down</code> converts an integer
   directly when the base type holds all its values exactly, uses the
   opposite trick for the other signed values, and switches the rounding
-  mode only for unsigned types and that minimum. A user-defined type is
-  treated as an integer when its <code>std::numeric_limits</code>
-  specialization sets <code>is_integer</code>. <code>is_signed</code>,
-  <code>is_bounded</code> and <code>digits</code> must then be meaningful,
-  and <code>min()</code> and <code>max()</code> declared (they are used
-  only when <code>is_bounded</code> is true). A type without a
-  specialization gets the opposite trick.</p>
+  mode only for unsigned types and that minimum. It also switches the mode for a
+  class, whose unary minus may be missing or inexact. The conversion of a
+  class to the base type must follow the current rounding mode if it is
+  inexact; otherwise the interval may not contain the value.</p>
 
   <h4>Speeding up consecutive operations</h4>
 

@@ -13,8 +13,10 @@
 #include <boost/numeric/interval/rounding.hpp>
 #include <boost/numeric/interval/detail/bugs.hpp>
 #include <boost/config/no_tr1/cmath.hpp>
+#include <boost/core/addressof.hpp>
 #include <boost/limits.hpp>
 #include <boost/type_traits/integral_constant.hpp>
+#include <boost/type_traits/is_class.hpp>
 #include <boost/type_traits/remove_cv.hpp>
 #if defined(_MSC_VER) && defined(_M_IX86) && _M_IX86_FP >= 1
 #  include <emmintrin.h>
@@ -31,32 +33,17 @@ namespace detail {
 // expression once for both ends of an interval (GCC bug 34678); reading one
 // operand afresh after the mode change makes each evaluation depend on a
 // value the compiler cannot reuse. Used by the rounded primitives below.
-template<class T> inline T reload_operand(const T& x, boost::false_type)
-{ return x; }
-// Integers too: their conversion to T rounds in the current mode. The
-// "memory" clobber keeps it after the mode change.
-template<class T> inline T reload_operand(const T& x, boost::true_type)
+// Other types by address, not by copy: a copy would slice a derived object.
+// The "memory" clobber makes the compiler read the operand again.
+template<class T> inline const T& reload_operand(const T& x)
 {
 #if defined(__GNUC__)
-  T r_ = x;
-#  if defined(__clang__) || __GNUC__ < 7
-  // These reject "+rm" for a class.
-  __asm__ __volatile__ ("" : "+m"(r_) : : "memory");
-#  else
-  __asm__ __volatile__ ("" : "+rm"(r_) : : "memory");
-#  endif
-  return r_;
+  const T* p = boost::addressof(x);
+  __asm__ __volatile__ ("" : "+r"(p) : : "memory");
+  return *p;
 #else
   return x;
 #endif
-}
-template<class T> inline typename boost::remove_cv<T>::type
-reload_operand(const T& x)
-{
-  typedef typename boost::remove_cv<T>::type U;
-  U y = x;
-  return reload_operand(y, boost::integral_constant<bool,
-    std::numeric_limits<U>::is_integer>());
 }
 inline float reload_operand(const float& x)
 { volatile float v = x; return v; }
@@ -67,14 +54,15 @@ inline long double reload_operand(const long double& x)
 
 // How rounded_arith_opp::conv_down converts U to T.  For a signed U, -v
 // overflows only at the minimum of a two's complement type; for an
-// unsigned U, -v wraps.
-enum conv_kinds { conv_not_integer, conv_exact, conv_signed, conv_unsigned };
+// unsigned U, -v wraps; for a class, -v may be -T(v), with T(v) rounded up.
+enum conv_kinds { conv_not_integer, conv_exact, conv_signed, conv_direct };
 template<class T, class U> struct conv_kind {
   typedef std::numeric_limits<T> lt;
   typedef std::numeric_limits<typename boost::remove_cv<U>::type> lu;
-  static const conv_kinds value = !lu::is_integer ? conv_not_integer
+  static const conv_kinds value = boost::is_class<U>::value ? conv_direct
+    : !lu::is_integer ? conv_not_integer
     : lt::is_specialized && lt::radix == 2 && lu::digits <= lt::digits ? conv_exact
-    : lu::is_signed ? conv_signed : conv_unsigned;
+    : lu::is_signed ? conv_signed : conv_direct;
 };
 template<conv_kinds K> struct conv_tag
   : boost::integral_constant<conv_kinds, K> {};
@@ -220,21 +208,20 @@ struct rounded_arith_opp: Rounding {
   template<class U> T conv_down(U const &v)
   { return conv_down(v, detail::conv_tag<detail::conv_kind<T, U>::value>()); }
   template<class U> T conv_down(U const &v, detail::conv_tag<detail::conv_not_integer>)
-  { BOOST_UP_NEG(-v); }
+  { BOOST_UP_NEG(-detail::reload_operand(v)); }
   template<class U> T conv_down(U const &v, detail::conv_tag<detail::conv_exact>)
   { return static_cast<T>(v); }
   template<class U> T conv_down(U const &v, detail::conv_tag<detail::conv_signed>)
   {
     typedef std::numeric_limits<typename boost::remove_cv<U>::type> lv;
-    // Only a bounded two's complement type overflows; min() and max() mean
-    // nothing when unbounded (cpp_int returns 0 for both).
-    if (lv::is_bounded && (lv::min)() < -(lv::max)() && v == (lv::min)())
-      return conv_down(v, detail::conv_tag<detail::conv_unsigned>());
-    BOOST_UP_NEG(-v);
+    // The minimum of a two's complement type overflows when negated.
+    if ((lv::min)() < -(lv::max)() && v == (lv::min)())
+      return conv_down(v, detail::conv_tag<detail::conv_direct>());
+    BOOST_UP_NEG(-detail::reload_operand(v));
   }
-  template<class U> T conv_down(U const &v, detail::conv_tag<detail::conv_unsigned>)
+  template<class U> T conv_down(U const &v, detail::conv_tag<detail::conv_direct>)
   { BOOST_DN(detail::reload_operand(v)); }
-  template<class U> T conv_up  (U const &v) { BOOST_UP(v); }
+  template<class U> T conv_up  (U const &v) { BOOST_UP(detail::reload_operand(v)); }
   T add_down(const T& x, const T& y) { BOOST_UP_NEG((-detail::reload_operand(x)) - y); }
   T sub_down(const T& x, const T& y) { BOOST_UP_NEG(detail::reload_operand(y) - x); }
   T mul_down(const T& x, const T& y) { BOOST_UP_NEG(detail::reload_operand(x) * (-y)); }
