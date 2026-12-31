@@ -97,6 +97,19 @@ bool run(std::string const& key, std::istream& in, std::ostream& out)
   BINARY("equal", bn::equal(x, y))
   BINARY("subset", subset(x, y))
   BINARY("disjoint", !overlap(x, y))
+  // Not required by 1788.1:
+  UNARY("pos", +x)
+  UNARY("isSingleton", singleton(x))
+  BINARY("precedes", il::cerle(x, y))
+  BINARY("strictPrecedes", il::cerlt(x, y))
+  if (key == "isMember/ni") {
+    double const m = number(in);
+    return result(out, bn::in(m, interval(in)));
+  }
+  if (key == "rootn/in") {
+    I const x = interval(in);
+    return result(out, nth_root(x, static_cast<int>(number(in))));
+  }
   if (key == "b-numsToInterval/nn") {
     double const lo = number(in);
     double const hi = number(in);

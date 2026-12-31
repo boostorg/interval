@@ -43,9 +43,14 @@ REQUIRED: dict[str, tuple[Accuracy, str]] = {
     "Boolean (6.7.7)": ("exact", "isEmpty isEntire isNaI equal subset interior disjoint"),
     "Decoration (6.7.8)": ("exact", "newDec intervalPart decorationPart setDec"),
 }
-# The suite's other operations are only in the full 1788-2015 and are ignored.
-ACCURACY: dict[str, Accuracy] = {op: acc for acc, ops in REQUIRED.values() for op in ops.split()}
-GROUP: dict[str, str] = {op: g for g, (_, ops) in REQUIRED.items() for op in ops.split()}
+# Not required by 1788.1 (Annex A), but in the library: tested, not counted in the totals.
+# The suite's other operations are ignored.
+EXTRA: dict[str, tuple[Accuracy, str]] = {
+    "Not required by 1788.1": ("tight", "pos rootn isMember isSingleton precedes strictPrecedes"),
+}
+TESTED = {**REQUIRED, **EXTRA}
+ACCURACY: dict[str, Accuracy] = {op: acc for acc, ops in TESTED.values() for op in ops.split()}
+GROUP: dict[str, str] = {op: g for g, (_, ops) in TESTED.items() for op in ops.split()}
 
 @dataclass(frozen=True)
 class Interval:
@@ -245,7 +250,7 @@ def junit(cases: list[Case], results: list[Value | None],
           properties: dict[str, str]) -> jp.JUnitXml:
     """A JUnit report: one suite per group, one test per case. Wrong and too wide results
     are failures (the type says which), missing operations are skipped."""
-    tests: dict[str, list[jp.TestCase]] = {g: [] for g in REQUIRED}
+    tests: dict[str, list[jp.TestCase]] = {g: [] for g in TESTED}
     for c, got in zip(cases, results):
         test = jp.TestCase("%s:%d  %s" % (c.file, c.line, expression(c)), classname=c.op)
         if got is None: test.result = [jp.Skipped("not provided")]
@@ -274,9 +279,10 @@ class Counts(NamedTuple):
 
 def count(cases: list[Case], results: list[Value | None], xml: jp.JUnitXml) -> Counts:
     provided = {c.op for c, got in zip(cases, results) if got is not None}
+    cases = [c for c in cases if GROUP[c.op] in REQUIRED]
     plain = [c for c in cases if not is_decorated(c)]
     missing = sum(c.op not in provided for c in plain)
-    passed = sum(s.tests - s.failures - s.skipped for s in xml)
+    passed = sum(s.tests - s.failures - s.skipped for s in xml if s.name in REQUIRED)
     return Counts(passed, len(plain) - missing, missing, len(cases) - len(plain))
 
 def summary(n: Counts) -> str:
@@ -299,14 +305,17 @@ def readme(text: str, n: Counts) -> str:
 def table(xml: jp.JUnitXml) -> str:
     """The counts per group, in Markdown."""
     def cell(n: int, icon: str) -> str: return "%d %s" % (n, icon) if n else ""
-    suites = sorted(xml, key=lambda s: str(s.name))
+    suites = sorted(xml, key=lambda s: (s.name in EXTRA, str(s.name)))
     counts = [(s.name, s.tests - s.failures - s.skipped, s.failures, s.skipped) for s in suites]
-    passed, failed, skipped = (sum(c[i] for c in counts) for i in (1, 2, 3))
+    passed, failed, skipped = (sum(c[i] for c in counts if c[0] in REQUIRED) for i in (1, 2, 3))
     lines = ["%d tests were completed with %d passed, %d failed and %d skipped."
              % (passed + failed + skipped, passed, failed, skipped), "",
              "| IEEE 1788.1 (ITF1788) | Passed | Failed | Skipped |", "| :--- | ---: | ---: | ---: |"]
     lines += ["| %s | %s | %s | %s |" % (name, cell(p, "\u2705"), cell(f, "\u274c"), cell(k, "\u26aa"))
               for name, p, f, k in counts]
+    lines += ["", "The last row is not counted in the totals: 1788.1, the simplified standard, does not require these "
+              "functions. The full 1788-2015 requires `precedes` and `strictPrecedes`, and recommends `rootn`, "
+              "`isMember` and `isSingleton`; `pos` is in neither."]
     return "\n".join(lines) + "\n"
 
 def main() -> None:
