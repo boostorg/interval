@@ -193,12 +193,14 @@ int main() {
   test_rounding<udint, rounded_arith_exact<udint> >(3, 6, 4);
   test_rounding<only_mod, rounded_arith_exact<only_mod> >(3, 6, 4);
   test_rounding<convertible, rounded_arith_exact<convertible> >(3, 6, 4);
-  test_wrapping();
   test_ranged<ranged<10, 100> >(20, 31, 25);
   test_ranged<ranged<10, 100> >(21, 31, 26);
   test_ranged<ranged<10, 100> >(10, 11, 10);
   test_ranged<ranged<-100, -10> >(-31, -20, -25);
   test_ranged<ranged<-100, -10> >(-31, -21, -26);
+#ifndef BOOST_NO_SFINAE_EXPR  // Otherwise only built-in integers avoid the sum.
+  test_wrapping();
   test_ranged<ranged<10, INT_MAX> >(INT_MAX - 2, INT_MAX, INT_MAX - 1);
+#endif
   return boost::report_errors();
 }

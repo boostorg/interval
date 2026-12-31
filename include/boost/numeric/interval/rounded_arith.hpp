@@ -15,6 +15,7 @@
 #include <boost/config/no_tr1/cmath.hpp>
 #include <boost/limits.hpp>
 #include <boost/type_traits/integral_constant.hpp>
+#include <boost/type_traits/is_integral.hpp>
 #include <boost/type_traits/remove_cv.hpp>
 #if defined(_MSC_VER) && defined(_M_IX86) && _M_IX86_FP >= 1
 #  include <emmintrin.h>
@@ -130,7 +131,8 @@ inline long double sqrt_rounded(const long double& x)
 { return sqrt_rounded(static_cast<double>(x)); }  // same format on MSVC
 #endif
 
-// Whether the integer form of median_aux below compiles for T.
+// Whether the integer form of median_aux below compiles for T.  It does for
+// the built-in integers, also where the compiler cannot test expressions.
 template<class T, bool BoundedInteger> struct median_has_ops {
   template<int> struct size;
   template<class U> static const U& arg();
@@ -142,7 +144,7 @@ template<class T, bool BoundedInteger> struct median_has_ops {
     sizeof(is_bool(arg<U>() < 0)) +
     sizeof(is_t(arg<U>() / 2 + arg<U>() / 2 + (arg<U>() % 2 + arg<U>() % 2) / 2))>*);
 #endif
-  static const bool value = sizeof(test<T>(0)) == 1;
+  static const bool value = boost::is_integral<T>::value || sizeof(test<T>(0)) == 1;
 };
 template<class T> struct median_has_ops<T, false>: boost::false_type {};
 
